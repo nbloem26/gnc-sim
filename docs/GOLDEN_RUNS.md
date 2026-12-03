@@ -103,7 +103,12 @@ to `0` (the `Tol()` default) for an exact-match metric.
 ## Scenario schema versioning
 
 Each canonical config may carry an integer `schema_version` key (default `1` if
-absent). The C++ config parser ignores unknown keys, so this is purely a tooling marker.
+absent). Config and result schema versions are independent; config version `1` is the legacy and
+current contract. Missing config versions remain accepted, while unsupported integer values fail
+explicitly in the C++ parser. Result JSON and native `manifest.json` contain
+`schema_version: 1`.
+
+ The C++ config parser ignores unknown keys, so this is purely a tooling marker.
 The harness records each config's `schema_version` in `golden.json`.
 
 When you **intentionally** change a scenario's *meaning* (different geometry, different

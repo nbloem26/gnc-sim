@@ -23,6 +23,7 @@ function run = load_run(run_dir)
 %       .vehicle .target .gnc .sensors .track .discrim   tables (CSVs that exist)
 %       .summary              table (only if summary.csv is present)
 %       .manifest             struct decoded from manifest.json
+%       .result_schema_version integer result contract version (absent metadata means 1)
 %       .intercept            logical (from manifest)
 %       .miss_distance        double  (from manifest)
 %       .t                    column vector, the shared time base
@@ -68,6 +69,16 @@ function run = load_run(run_dir)
     end
 
     % --- Convenience accessors mirroring the Python Run properties ---
+    if isfield(run.manifest, 'schema_version')
+        run.result_schema_version = double(run.manifest.schema_version);
+        if run.result_schema_version ~= 1
+            error('load_run:unsupportedSchema', ...
+                  'unsupported result schema_version %g; supported version is 1', ...
+                  run.result_schema_version);
+        end
+    else
+        run.result_schema_version = 1;
+    end
     if isfield(run.manifest, 'intercept')
         run.intercept = logical(run.manifest.intercept);
     else

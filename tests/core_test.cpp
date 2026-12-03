@@ -1,10 +1,10 @@
 // gnc-sim — Phase 0 foundation tests: math (Vector3/Quaternion/RK4), config, RNG, serialization.
+#include <gtest/gtest.h>
+
 #include <algorithm>
 #include <cmath>
-#include <string>
-
-#include <gtest/gtest.h>
 #include <nlohmann/json.hpp>
+#include <string>
 
 #include "gncsim/core/Config.hpp"
 #include "gncsim/core/Rng.hpp"
@@ -85,6 +85,17 @@ TEST(Config, ParsesAndDefaults) {
   EXPECT_DOUBLE_EQ(c.env.g0, 9.80665);
 }
 
+TEST(Config, SchemaVersionPolicy) {
+  EXPECT_THROW(loadConfigFromString(R"({"schema_version":"1"})"), std::runtime_error);
+  EXPECT_THROW(loadConfigFromString(R"({"schema_version":2})"), std::runtime_error);
+
+  const SimConfig legacy = loadConfigFromString(R"({"scenario":"homing"})");
+  EXPECT_EQ(legacy.schema_version, 1);
+
+  const SimConfig supported = loadConfigFromString(R"({"schema_version":1})");
+  EXPECT_EQ(supported.schema_version, 1);
+}
+
 TEST(Config, LaunchVelocity) {
   VehicleConfig v;
   v.launch_speed = 100.0;
@@ -115,6 +126,7 @@ TEST(Serialize, JsonRoundTripAndCsv) {
 
   const std::string js = toJsonString(r);
   auto parsed = nlohmann::json::parse(js);
+  EXPECT_EQ(parsed["schema_version"].get<int>(), 1);
   EXPECT_EQ(parsed["scenario"], "homing");
   EXPECT_TRUE(parsed["intercept"].get<bool>());
   EXPECT_EQ(parsed["series"]["t"].size(), 2u);
@@ -128,4 +140,5 @@ TEST(Serialize, JsonRoundTripAndCsv) {
 
   auto manifest = nlohmann::json::parse(toManifestJson(r));
   EXPECT_EQ(manifest["num_frames"].get<int>(), 2);
+  EXPECT_EQ(manifest["schema_version"].get<int>(), 1);
 }

@@ -5,6 +5,8 @@
 #include <nlohmann/json.hpp>
 #include <stdexcept>
 
+#include "gncsim/core/Schema.hpp"
+
 namespace gncsim {
 
 namespace {
@@ -50,7 +52,20 @@ SimConfig loadConfigFromString(const std::string& json_text) {
     throw std::runtime_error(std::string("config JSON parse error: ") + e.what());
   }
 
+  if (j.contains("schema_version")) {
+    if (!j["schema_version"].is_number_integer()) {
+      throw std::runtime_error("config schema_version must be an integer");
+    }
+    const int version = j["schema_version"].get<int>();
+    if (version != kConfigSchemaVersion) {
+      throw std::runtime_error("unsupported config schema_version " + std::to_string(version) +
+                               "; supported version is " + std::to_string(kConfigSchemaVersion) +
+                               "; use a matching gnc-sim release or migrate the config");
+    }
+  }
+
   SimConfig c;
+  c.schema_version = kConfigSchemaVersion;
   c.scenario = get_or<std::string>(j, "scenario", c.scenario);
   c.model = get_or<std::string>(j, "model", c.model);
   c.seed = get_or<std::uint64_t>(j, "seed", c.seed);

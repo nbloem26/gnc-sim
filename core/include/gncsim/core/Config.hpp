@@ -512,6 +512,7 @@ struct ManyOnManyConfig {
 };
 
 struct SimConfig {
+  int schema_version = 1;
   std::string scenario = "homing";
   std::string model = "3dof";  // "3dof" | "6dof" | "6dof_hifi" (issue #35)
   std::uint64_t seed = 1;

@@ -35,6 +35,11 @@ class Run:
         return self.vehicle["t"]
 
     @property
+    def schema_version(self) -> int:
+        """Result contract major version; absent legacy metadata means version 1."""
+        return int(self.manifest.get("schema_version", 1))
+
+    @property
     def intercept(self) -> bool:
         return bool(self.manifest.get("intercept", False))
 
@@ -57,6 +62,12 @@ def load_run(run_dir: str | Path) -> Run:
     mpath = run_dir / "manifest.json"
     if mpath.exists():
         manifest = json.loads(mpath.read_text())
+        result_schema_version = manifest.get("schema_version", 1)
+        if result_schema_version != 1:
+            raise ValueError(
+                f"unsupported result schema_version {result_schema_version}; "
+                "supported version is 1; use a matching gnc-sim release"
+            )
 
     return Run(
         path=run_dir,

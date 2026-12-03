@@ -133,6 +133,7 @@ json seriesObject(const SimResult& r) {
 
 json metaObject(const SimResult& r) {
   json m;
+  m["schema_version"] = r.schema_version;
   m["scenario"] = r.scenario;
   m["model"] = r.model;
   m["seed"] = r.seed;
