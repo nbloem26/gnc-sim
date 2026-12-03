@@ -4,6 +4,7 @@
 #include <utility>
 
 #include "gncsim/model/FixedWing.hpp"
+#include "gncsim/model/KinematicBicycle.hpp"
 
 namespace gncsim {
 
@@ -139,7 +140,26 @@ std::unique_ptr<IEntityModel> EntityModelRegistry::create(const EntityConfig& en
     return model;
   }
   if (entity.model == "kinematic_bicycle") {
-    auto model = std::make_unique<PassthroughEntityModel>(entity.model);
+    KinematicBicycleParameters parameters;
+    parameters.wheelbase_m =
+        entity.initial.wheelbase_m > 0.0 ? entity.initial.wheelbase_m : parameters.wheelbase_m;
+    parameters.max_steering_rad = entity.initial.max_steering_rad > 0.0
+                                      ? entity.initial.max_steering_rad
+                                      : parameters.max_steering_rad;
+    parameters.max_speed_mps = entity.initial.max_speed_mps > 0.0 ? entity.initial.max_speed_mps
+                                                                  : parameters.max_speed_mps;
+    parameters.max_accel_mps2 = entity.initial.max_accel_mps2 > 0.0 ? entity.initial.max_accel_mps2
+                                                                    : parameters.max_accel_mps2;
+    auto model = std::make_unique<KinematicBicycleEntityModel>(parameters);
+    const auto metadata = model->metadata();
+    if (metadata.supported_frame != frame) {
+      throw std::invalid_argument("entity model 'kinematic_bicycle' does not support frame '" +
+                                  frame + "'");
+    }
+    if (metadata.fidelity_tier != tier) {
+      throw std::invalid_argument("entity model 'kinematic_bicycle' is tier '" +
+                                  metadata.fidelity_tier + "', not '" + tier + "'");
+    }
     return model;
   }
   if (entity.model == "constant_velocity_test") {
@@ -161,8 +181,8 @@ std::unique_ptr<IEntityModel> EntityModelRegistry::create(const EntityConfig& en
 std::vector<EntityModelMetadata> EntityModelRegistry::metadata() const {
   return {{"fixed_wing_3dof", "aircraft", "position_m velocity_mps", "enu-wgs84", "fast",
            "tests/entity_lifecycle_test.cpp"},
-          {"kinematic_bicycle", "ground_vehicle", "position_m velocity_mps", "enu-wgs84", "fast",
-           "tests/entity_lifecycle_test.cpp"},
+          {"kinematic_bicycle", "ground_vehicle", "position_m velocity_mps heading_rad speed_mps",
+           "enu-wgs84", "fast", "tests/entity_lifecycle_test.cpp"},
           {"stationary_test", "test", "position_m velocity_mps", "enu-wgs84", "fast",
            "tests/entity_lifecycle_test.cpp"},
           {"constant_velocity_test", "test", "position_m velocity_mps", "enu-wgs84", "fast",

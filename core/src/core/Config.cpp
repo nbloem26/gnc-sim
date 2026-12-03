@@ -131,6 +131,22 @@ SimConfig loadConfigFromString(const std::string& json_text) {
       e.initial.desired_speed_mps = get_or<double>(initial, "desired_speed_mps", -1.0);
       e.initial.desired_heading_rad = get_or<double>(initial, "desired_heading_rad", -1.0);
       e.initial.desired_fpa_rad = get_or<double>(initial, "desired_fpa_rad", -1.0);
+      e.initial.wheelbase_m = get_or<double>(initial, "wheelbase_m", e.initial.wheelbase_m);
+      e.initial.max_steering_rad =
+          get_or<double>(initial, "max_steering_rad", e.initial.max_steering_rad);
+      e.initial.max_speed_mps = get_or<double>(initial, "max_speed_mps", e.initial.max_speed_mps);
+      e.initial.max_accel_mps2 =
+          get_or<double>(initial, "max_accel_mps2", e.initial.max_accel_mps2);
+      if (initial.contains("waypoints_m") && initial["waypoints_m"].is_array()) {
+        for (const auto& waypoint : initial["waypoints_m"]) {
+          if (!waypoint.is_array() || waypoint.size() != 3) {
+            throw std::runtime_error("entity '" + e.entity_id +
+                                     "' waypoints_m entries must be 3-vectors");
+          }
+          e.initial.waypoints_m.push_back(
+              {waypoint[0].get<double>(), waypoint[1].get<double>(), waypoint[2].get<double>()});
+        }
+      }
       c.entities.push_back(e);
     }
   }
