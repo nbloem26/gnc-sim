@@ -12,6 +12,14 @@ The versioned heterogeneous-entity proposal is documented in
 [`MULTI_ENTITY_CONTRACT.md`](MULTI_ENTITY_CONTRACT.md), with mixed aircraft/ground fixtures under
 [`examples/`](examples/). It is a design document until issue #129 approves and implements it.
 
+### Deterministic multi-entity scheduling
+
+Schema-v2 scenarios use one shared fixed step and exact integer ticks. Contract seconds are converted
+once to nanosecond ticks; timestamps are then emitted by exact tick conversion, avoiding cumulative
+float drift. The update order is environment → entity dynamics → model subsystems → events. Rate
+divisors are not defined until a later vehicle model validates the need. Each entity/subsystem owns a
+deterministic random stream derived from scenario seed, entity index, and subsystem index.
+
 ### Earth-frame and domain-adapter limits
 
 The implemented shared frame is geodetic WGS-84 origin plus ENU. Local aircraft, ground-vehicle, and
