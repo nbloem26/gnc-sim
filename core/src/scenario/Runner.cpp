@@ -17,6 +17,7 @@
 
 #include "gncsim/aero/Aero.hpp"
 #include "gncsim/core/Rng.hpp"
+#include "gncsim/core/Schema.hpp"
 #include "gncsim/dynamics/Dynamics.hpp"
 #include "gncsim/dynamics/Dynamics6dofHiFi.hpp"
 #include "gncsim/env/EnvFidelity.hpp"
@@ -273,6 +274,7 @@ std::vector<SceneObject> buildDecoyScene(const DecoysConfig& cfg, const EntitySt
 // Uses NO RNG draws (deterministic, parity-preserving).
 SimResult runRoundEarth(const SimConfig& cfg) {
   SimResult r;
+  r.schema_version = kResultSchemaVersion;
   r.scenario = cfg.scenario;
   r.model = cfg.model;
   r.seed = cfg.seed;
@@ -459,6 +461,7 @@ SimResult runRoundEarth(const SimConfig& cfg) {
 // stage. Uses NO RNG draws (deterministic, parity-preserving).
 SimResult runRoundEarthEcef(const SimConfig& cfg) {
   SimResult r;
+  r.schema_version = kResultSchemaVersion;
   r.scenario = cfg.scenario;
   r.model = cfg.model;
   r.seed = cfg.seed;
@@ -607,6 +610,7 @@ SimResult runSimulation(const SimConfig& cfg) {
   }
 
   SimResult r;
+  r.schema_version = kResultSchemaVersion;
   r.scenario = cfg.scenario;
   r.model = cfg.model;
   r.seed = cfg.seed;

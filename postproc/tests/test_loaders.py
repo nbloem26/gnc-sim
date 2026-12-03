@@ -53,6 +53,19 @@ def test_load_run(tmp_path):
     assert "imu_accel_meas_x" in run.sensors.columns
 
 
+def test_load_run_schema_version(tmp_path):
+    _write_fake_run(tmp_path)
+    run = load_run(tmp_path)
+    assert run.schema_version == 1
+
+    manifest_path = tmp_path / "manifest.json"
+    manifest = json.loads(manifest_path.read_text())
+    manifest["schema_version"] = 2
+    manifest_path.write_text(json.dumps(manifest))
+    with pytest.raises(ValueError, match="unsupported result schema_version 2"):
+        load_run(tmp_path)
+
+
 def test_load_run_missing_folder(tmp_path):
     with pytest.raises(FileNotFoundError):
         load_run(tmp_path / "does_not_exist")

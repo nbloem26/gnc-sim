@@ -10,7 +10,8 @@ cd "$(dirname "$0")/.."
 BUILD_DIR="${BUILD_DIR:-build-python}"
 
 # Locate pybind11's CMake config from whatever Python is active (venv).
-PYBIND11_DIR="$(python -c 'import pybind11; print(pybind11.get_cmake_dir())' 2>/dev/null || true)"
+PYTHON_BIN="${PYTHON:-$(command -v python3)}"
+PYBIND11_DIR="$(${PYTHON_BIN} -c 'import pybind11; print(pybind11.get_cmake_dir())' 2>/dev/null || true)"
 EXTRA=()
 if [[ -n "${PYBIND11_DIR}" ]]; then
   EXTRA+=("-Dpybind11_DIR=${PYBIND11_DIR}")
@@ -21,10 +22,11 @@ cmake -S . -B "${BUILD_DIR}" \
   -DGNCSIM_BUILD_PYTHON=ON \
   -DGNCSIM_BUILD_TESTS=OFF \
   -DGNCSIM_BUILD_CLI=OFF \
-  -DPYTHON_EXECUTABLE="$(command -v python)" \
+  -DPython3_EXECUTABLE="${PYTHON_BIN}" \
+  -DPYTHON_EXECUTABLE="${PYTHON_BIN}" \
   "${EXTRA[@]}"
 cmake --build "${BUILD_DIR}" --target _gncsim -j"$(nproc)"
 
 echo "python SDK built. To import:"
 echo "  export PYTHONPATH=\"$(pwd)/bindings:\${PYTHONPATH:-}\""
-echo "  python -c 'import gncsim; print(gncsim.run({\"scenario\":\"homing\"}).keys())'"
+echo "  ${PYTHON_BIN} -c 'import gncsim; print(gncsim.run({\"scenario\":\"homing\"}).keys())'"

@@ -87,6 +87,7 @@ struct Frame {
 
 // Complete result of one simulation run: metadata + time series. Pure in-memory; no file I/O.
 struct SimResult {
+  int schema_version = 1;
   std::string scenario;
   std::string model;  // "3dof" | "6dof"
   std::uint64_t seed = 0;

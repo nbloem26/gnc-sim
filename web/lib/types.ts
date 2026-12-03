@@ -170,7 +170,9 @@ export interface SimSeries {
   discrim_margin?: number[];
 }
 
+/** Result contract version. Missing on legacy JSON is interpreted as result schema version 1. */
 export interface SimResult {
+  schema_version?: number;
   scenario: string;
   model: ModelKind;
   seed: number;
