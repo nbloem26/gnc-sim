@@ -158,6 +158,7 @@ def parse_shipped_models(path: Path = REGISTRY_PATH) -> dict[str, list[str]]:
     text = path.read_text()
     # Family -> (resolver function name, the config-string param name is incidental).
     resolvers = {
+        "Entity": "create",
         "Guidance": "makeGuidance",
         "Navigation": "makeNavigator",
         "Sensor": "makeSensor",
@@ -166,7 +167,17 @@ def parse_shipped_models(path: Path = REGISTRY_PATH) -> dict[str, list[str]]:
         "Threat": "makeThreat",
     }
     shipped: dict[str, list[str]] = {}
+    entity_registry_path = path.parent / "EntityRegistry.cpp"
+    if entity_registry_path.exists():
+        entity_text = entity_registry_path.read_text()
+        shipped["Entity"] = []
+        for m in re.findall(r'entity\.model\s*==\s*"([^"]+)"', entity_text):
+            if m not in shipped["Entity"]:
+                shipped["Entity"].append(m)
+
     for family, fn in resolvers.items():
+        if family == "Entity":
+            continue
         # Slice from the resolver definition to the next resolver or end of namespace.
         start = text.find(f"::{fn}(")
         if start < 0:

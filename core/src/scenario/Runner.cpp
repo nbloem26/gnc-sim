@@ -28,6 +28,7 @@
 #include "gncsim/gnc/Ekf.hpp"
 #include "gncsim/gnc/Gnc.hpp"
 #include "gncsim/gnc/TargetTrackEkf.hpp"
+#include "gncsim/model/EntityRegistry.hpp"
 #include "gncsim/model/Interfaces.hpp"
 #include "gncsim/model/Registry.hpp"
 #include "gncsim/scenario/EntityScheduler.hpp"
@@ -613,15 +614,30 @@ SimResult runSimulation(const SimConfig& cfg) {
     r.origin = cfg.origin;
 
     r.timestamps_s = authoritativeEntityTimestamps(cfg);
+    EntityModelRegistry registry;
     for (const auto& c_e : cfg.entities) {
+      auto model = registry.create(c_e, cfg.frame, "fast");
       EntityResult e;
       e.entity_id = c_e.entity_id;
       e.kind = c_e.kind;
       e.model = c_e.model;
       e.start_index = 0;
+
+      EntityRuntimeState state = model->initialize(c_e);
+      state.time_s = cfg.start_time_s;
       for (std::size_t i = 0; i < r.timestamps_s.size(); ++i) {
-        e.position_m.push_back(c_e.initial.position_m);
-        e.velocity_mps.push_back(c_e.initial.velocity_mps);
+        if (i > 0) state = model->update(state, cfg.dt);
+        const EntityTelemetry output = model->telemetry(state);
+        e.position_m.push_back(output.position_m);
+        e.velocity_mps.push_back(output.velocity_mps);
+
+        const EntityModelTerminalState terminal = model->terminal(state, cfg.t_end);
+        if (terminal.terminated) {
+          e.terminated = true;
+          e.terminal.code = terminal.code;
+          e.terminal.time_s = r.timestamps_s[i];
+          e.terminal.reason = terminal.reason;
+        }
       }
       r.entities.push_back(e);
     }

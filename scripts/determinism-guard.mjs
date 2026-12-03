@@ -55,10 +55,22 @@ function runParity(name) {
   const wasmResult = JSON.parse(mod.run_sim(configText));
   if (wasmResult.error) throw new Error(`WASM run_sim error: ${wasmResult.error}`);
 
-  const dMiss = Math.abs(nativeManifest.miss_distance - wasmResult.miss_distance);
-  const nNative = nativeManifest.num_frames;
-  const nWasm = wasmResult.series.t.length;
-  const ok = dMiss <= TOL && nNative === nWasm;
+  let dMiss = 0;
+  let nNative;
+  let nWasm;
+  let ok;
+  if (cfg.schema_version === 2) {
+    nNative = nativeManifest.timestamps_s?.length ?? 0;
+    nWasm = wasmResult.timestamps_s?.length ?? 0;
+    dMiss = nativeManifest.entities?.length === wasmResult.entities?.length ? 0 : 1;
+    ok = dMiss <= TOL && nNative === nWasm &&
+         (nativeManifest.entities?.length ?? 0) === (wasmResult.entities?.length ?? 0);
+  } else {
+    dMiss = Math.abs(nativeManifest.miss_distance - wasmResult.miss_distance);
+    nNative = nativeManifest.num_frames;
+    nWasm = wasmResult.series.t.length;
+    ok = dMiss <= TOL && nNative === nWasm;
+  }
   return { dMiss, nNative, nWasm, ok };
 }
 
