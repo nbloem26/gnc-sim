@@ -67,5 +67,6 @@ TEST(EntityScheduler, InvalidStepAndTerminalFixture) {
   EXPECT_EQ(first.timestamps_s.size(), 4u);
   EXPECT_DOUBLE_EQ(first.timestamps_s.back(), 0.03);
   EXPECT_EQ(first.entities[0].entity_id, "entity-a");
-  EXPECT_FALSE(first.entities[0].terminated);
+  EXPECT_TRUE(first.entities[0].terminated);
+  EXPECT_EQ(first.entities[0].terminal.code, "simulation_end");
 }
