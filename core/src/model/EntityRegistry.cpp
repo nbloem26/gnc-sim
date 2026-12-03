@@ -5,6 +5,7 @@
 
 #include "gncsim/model/FixedWing.hpp"
 #include "gncsim/model/KinematicBicycle.hpp"
+#include "gncsim/model/SurfaceVessel.hpp"
 
 namespace gncsim {
 
@@ -162,6 +163,24 @@ std::unique_ptr<IEntityModel> EntityModelRegistry::create(const EntityConfig& en
     }
     return model;
   }
+  if (entity.model == "surface_vessel_kinematic") {
+    SurfaceVesselParameters parameters;
+    parameters.max_speed_mps = entity.initial.max_speed_mps_vessel;
+    parameters.max_turn_radps = entity.initial.max_turn_radps;
+    parameters.current_east_mps = entity.initial.current_east_mps;
+    parameters.current_north_mps = entity.initial.current_north_mps;
+    auto model = std::make_unique<SurfaceVesselEntityModel>(parameters);
+    const auto metadata = model->metadata();
+    if (metadata.supported_frame != frame) {
+      throw std::invalid_argument(
+          "entity model 'surface_vessel_kinematic' does not support frame '" + frame + "'");
+    }
+    if (metadata.fidelity_tier != tier) {
+      throw std::invalid_argument("entity model 'surface_vessel_kinematic' is tier '" +
+                                  metadata.fidelity_tier + "', not '" + tier + "'");
+    }
+    return model;
+  }
   if (entity.model == "constant_velocity_test") {
     auto model = std::make_unique<ConstantVelocityTestModel>();
     const auto metadata = model->metadata();
@@ -181,6 +200,9 @@ std::unique_ptr<IEntityModel> EntityModelRegistry::create(const EntityConfig& en
 std::vector<EntityModelMetadata> EntityModelRegistry::metadata() const {
   return {{"fixed_wing_3dof", "aircraft", "position_m velocity_mps", "enu-wgs84", "fast",
            "tests/entity_lifecycle_test.cpp"},
+          {"surface_vessel_kinematic", "surface_vessel",
+           "position_m velocity_mps heading_rad speed_mps", "enu-wgs84", "fast",
+           "tests/surface_vessel_test.cpp"},
           {"kinematic_bicycle", "ground_vehicle", "position_m velocity_mps heading_rad speed_mps",
            "enu-wgs84", "fast", "tests/entity_lifecycle_test.cpp"},
           {"stationary_test", "test", "position_m velocity_mps", "enu-wgs84", "fast",

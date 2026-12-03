@@ -525,6 +525,10 @@ struct EntityInitialConfig {
   double max_speed_mps = 35.0;
   double max_accel_mps2 = 3.0;
   std::vector<std::vector<double>> waypoints_m;
+  double max_speed_mps_vessel = 25.0;
+  double max_turn_radps = 0.25;
+  double current_east_mps = 0.0;
+  double current_north_mps = 0.0;
 };
 
 struct EntityConfig {

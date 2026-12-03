@@ -137,6 +137,12 @@ SimConfig loadConfigFromString(const std::string& json_text) {
       e.initial.max_speed_mps = get_or<double>(initial, "max_speed_mps", e.initial.max_speed_mps);
       e.initial.max_accel_mps2 =
           get_or<double>(initial, "max_accel_mps2", e.initial.max_accel_mps2);
+      e.initial.max_speed_mps_vessel =
+          get_or<double>(initial, "max_speed_mps", e.initial.max_speed_mps_vessel);
+      e.initial.max_turn_radps =
+          get_or<double>(initial, "max_turn_radps", e.initial.max_turn_radps);
+      e.initial.current_east_mps = get_or<double>(initial, "current_east_mps", 0.0);
+      e.initial.current_north_mps = get_or<double>(initial, "current_north_mps", 0.0);
       if (initial.contains("waypoints_m") && initial["waypoints_m"].is_array()) {
         for (const auto& waypoint : initial["waypoints_m"]) {
           if (!waypoint.is_array() || waypoint.size() != 3) {

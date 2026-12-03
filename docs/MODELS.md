@@ -155,6 +155,15 @@ Models are selected from the config (see [DATA_CONTRACT.md](DATA_CONTRACT.md)):
 
 ---
 
+## Kinematic surface-vessel entities
+
+`surface_vessel_kinematic` is a bounded geographic/kinematic boat model. Vessel speed is treated
+along its heading; heading advances at a maximum turn rate; optional constant east/north current is
+added to ground velocity. It does not model waves, wind, hydrodynamic forces, hull design, CFD, or
+sea states. Generic parameter sets are configurable rather than named-vessel replicas.
+
+Evidence: `tests/surface_vessel_test.cpp`.
+
 ## Kinematic bicycle ground vehicles
 
 `kinematic_bicycle` is a low-order, no-tire-dynamics road/path model in ENU. It advances position

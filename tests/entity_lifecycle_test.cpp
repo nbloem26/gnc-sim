@@ -47,9 +47,9 @@ TEST(EntityLifecycle, RegistryRejectsUnknownFrameTierAndModel) {
 TEST(EntityLifecycle, MetadataAndScheduledScenario) {
   EntityModelRegistry registry;
   const auto models = registry.metadata();
-  ASSERT_EQ(models.size(), 4u);
+  ASSERT_EQ(models.size(), 5u);
   EXPECT_EQ(models[0].model_id, "fixed_wing_3dof");
-  EXPECT_EQ(models[3].fidelity_tier, "fast");
+  EXPECT_EQ(models[4].fidelity_tier, "fast");
 
   SimConfig config;
   config.schema_version = kConfigSchemaVersion;
