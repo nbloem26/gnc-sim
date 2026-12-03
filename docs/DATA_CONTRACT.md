@@ -12,6 +12,19 @@ The versioned heterogeneous-entity proposal is documented in
 [`MULTI_ENTITY_CONTRACT.md`](MULTI_ENTITY_CONTRACT.md), with mixed aircraft/ground fixtures under
 [`examples/`](examples/). It is a design document until issue #129 approves and implements it.
 
+### Earth-frame and domain-adapter limits
+
+The implemented shared frame is geodetic WGS-84 origin plus ENU. Local aircraft, ground-vehicle, and
+surface-vessel entities use ENU position/velocity. Spacecraft may convert that contract state through
+ECEF and ECI using `EntityAdapters.hpp`; ECI conversion includes Earth rotation and transport velocity
+terms. The supported geographic extent is WGS-84 latitude in `[-90,90]` degrees and finite longitude;
+pole behavior is defined by the existing Bowring/ECEF primitives, so longitude is ill-conditioned at
+a exact pole and callers must use an explicit local reference. Altitude is ellipsoid altitude, not
+MSL. The flat and round environment modes retain their existing propagation semantics. Aircraft receive
+an atmosphere seam, surface vessels receive current, and ground vehicles receive an unconstrained
+local path/zero-initial-wind seam; terrain databases, weather assimilation, and wave spectra remain
+out of scope.
+
 ## Schema versioning
 
 Config and result schemas have independent integer major versions. The config key is
