@@ -8,6 +8,7 @@
 #include <cmath>
 
 #include "gncsim/core/Config.hpp"
+#include "gncsim/env/EntityAdapters.hpp"
 #include "gncsim/math/Vector3.hpp"
 #include "gncsim/scenario/Runner.hpp"
 
@@ -288,4 +289,28 @@ TEST(RoundEarth, FlatModeReproducesPriorTrajectory) {
   EXPECT_NEAR(a.frames[k].veh_pos.x, b.frames[k].veh_pos.x, 1e-9);
   EXPECT_NEAR(a.frames[k].veh_pos.z, b.frames[k].veh_pos.z, 1e-9);
   EXPECT_NEAR(a.miss_distance, b.miss_distance, 1e-9);
+}
+
+TEST(EntityAdapters, MidAndHighLatitudeRoundTrips) {
+  const GeodeticOrigin origin_mid{51.4779, -0.0015, 45.0};
+  const GeodeticOrigin origin_pole{89.0, 30.0, 12000.0};
+
+  for (const GeodeticOrigin& origin : {origin_mid, origin_pole}) {
+    const Vector3 pos_m{1000.0, -500.0, 200.0};
+    const Vector3 vel_mps{25.0, -10.0, 3.0};
+    const Vector3 eci_pos = entityPositionEnuToEci(pos_m, origin, 1234.0);
+    const Vector3 back_pos = entityPositionEciToEnu(eci_pos, origin, 1234.0);
+    EXPECT_LT((back_pos - pos_m).norm(), 1e-7);
+
+    const Vector3 eci_vel = entityVelocityEnuToEci(pos_m, vel_mps, origin, 1234.0);
+    const Vector3 back_vel = entityVelocityEciToEnu(eci_pos, eci_vel, origin, 1234.0);
+    EXPECT_LT((back_vel - vel_mps).norm(), 1e-7);
+  }
+}
+
+TEST(EntityAdapters, DomainEnvironmentSeams) {
+  EXPECT_TRUE(domainEnvironment("aircraft").atmosphere_enabled);
+  EXPECT_FALSE(domainEnvironment("ground_vehicle").atmosphere_enabled);
+  EXPECT_FALSE(domainEnvironment("spacecraft").atmosphere_enabled);
+  EXPECT_EQ(domainEnvironment("surface_vessel").current_mps.norm(), 0.0);
 }
