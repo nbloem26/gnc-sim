@@ -60,10 +60,35 @@ def test_load_run_schema_version(tmp_path):
 
     manifest_path = tmp_path / "manifest.json"
     manifest = json.loads(manifest_path.read_text())
-    manifest["schema_version"] = 2
+    manifest["schema_version"] = 3
     manifest_path.write_text(json.dumps(manifest))
-    with pytest.raises(ValueError, match="unsupported result schema_version 2"):
+    with pytest.raises(ValueError, match="unsupported result schema_version 3"):
         load_run(tmp_path)
+
+
+def test_load_run_v2_entities(tmp_path):
+    manifest = {
+        "schema_version": 2,
+        "scenario_id": "mixed",
+        "timestamps_s": [0.0, 0.005],
+        "entities": [
+            {
+                "entity_id": "aircraft-1",
+                "kind": "aircraft",
+                "model": "fixed_wing_3dof",
+                "start_index": 0,
+                "terminal": None,
+                "channels": {
+                    "position_m": [[0, 0, 0], [1, 0, 0]],
+                    "velocity_mps": [[100, 0, 0], [100, 0, 0]],
+                },
+            }
+        ],
+    }
+    (tmp_path / "manifest.json").write_text(json.dumps(manifest))
+    run = load_run(tmp_path)
+    assert run.schema_version == 2
+    assert run.manifest["entities"][0]["entity_id"] == "aircraft-1"
 
 
 def test_load_run_missing_folder(tmp_path):

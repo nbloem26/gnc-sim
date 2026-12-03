@@ -146,3 +146,19 @@ legacy single-engagement data. It must not implement vehicle dynamics. Issue #13
 environment adapters. Issue #131 owns exact ticks and update scheduling.
 
 The representative fixture is [`examples/multi_entity_mixed.json`](examples/multi_entity_mixed.json).
+
+## 9. Implemented representation decisions
+
+Issue #129 implements the following minimal, non-dynamic migration:
+
+- Config and result schema `2` are now supported alongside legacy schema `1`.
+- `timestamps_s` is the authoritative replay clock. Each entity is aligned by `start_index`; all
+  channel arrays in the implemented fixture have entries beginning at that index and omit no sample.
+- `position_m` and `velocity_mps` are always emitted vectors in ENU; a terminal state is nullable.
+- A schema-2 native run writes `entities.csv` instead of the legacy telemetry files. The JSON/WASM
+  result contains `timestamps_s` and `entities`, and `manifest.json` contains entity metadata.
+- Schema-2 parsing validates non-empty unique IDs, allowed kinds, non-empty models, 3-vectors,
+  and the `enu-wgs84` frame. Duplicate IDs and unknown kinds fail explicitly.
+- No vehicle dynamics execute in this migration: the entity states are deterministic serialization
+  fixtures with initial position/velocity preserved at every timestamp. Issue #130–#131 add frames
+  and scheduled execution.

@@ -155,12 +155,68 @@ json metaObject(const SimResult& r) {
 
 std::string toJsonString(const SimResult& r, int indent) {
   json out = metaObject(r);
-  out["series"] = seriesObject(r);
+  if (r.schema_version == 2) {
+    out["scenario_id"] = r.scenario_id;
+    out["frame"] = r.frame;
+    out["timestamps_s"] = r.timestamps_s;
+    json entities = json::array();
+    for (const auto& e : r.entities) {
+      json channels;
+      json positions = json::array();
+      json velocities = json::array();
+      for (const auto& p : e.position_m) {
+        positions.push_back(json::array({p.x, p.y, p.z}));
+      }
+      for (const auto& v : e.velocity_mps) {
+        velocities.push_back(json::array({v.x, v.y, v.z}));
+      }
+      channels["position_m"] = positions;
+      channels["velocity_mps"] = velocities;
+      json entity = {{"entity_id", e.entity_id},
+                     {"kind", e.kind},
+                     {"model", e.model},
+                     {"start_index", e.start_index},
+                     {"channels", channels}};
+      if (e.terminated) {
+        entity["terminal"] = {{"code", e.terminal.code},
+                              {"time_s", e.terminal.time_s},
+                              {"reason", e.terminal.reason}};
+      } else {
+        entity["terminal"] = nullptr;
+      }
+      entities.push_back(entity);
+    }
+    out["entities"] = entities;
+  } else {
+    out["series"] = seriesObject(r);
+  }
   return out.dump(indent);
 }
 
 std::string toManifestJson(const SimResult& r, const std::string& config_echo) {
   json out = metaObject(r);
+  if (r.schema_version == 2) {
+    out["scenario_id"] = r.scenario_id;
+    out["frame"] = r.frame;
+    out["timestamps_s"] = r.timestamps_s;
+    json entities = json::array();
+    for (const auto& e : r.entities) {
+      json channels;
+      json positions = json::array();
+      json velocities = json::array();
+      for (const auto& p : e.position_m) positions.push_back(json::array({p.x, p.y, p.z}));
+      for (const auto& v : e.velocity_mps) velocities.push_back(json::array({v.x, v.y, v.z}));
+      channels["position_m"] = positions;
+      channels["velocity_mps"] = velocities;
+      entities.push_back({{"entity_id", e.entity_id},
+                          {"kind", e.kind},
+                          {"model", e.model},
+                          {"start_index", e.start_index},
+                          {"terminal", nullptr},
+                          {"channels", channels}});
+    }
+    out["entities"] = entities;
+  }
   out["num_frames"] = r.frames.size();
   if (!config_echo.empty()) {
     try {
@@ -173,6 +229,24 @@ std::string toManifestJson(const SimResult& r, const std::string& config_echo) {
 }
 
 std::map<std::string, std::string> toCsvFiles(const SimResult& r) {
+  if (r.schema_version == 2) {
+    std::ostringstream entities;
+    entities.precision(9);
+    entities << "t,entity_id,kind,model,pos_x_m,pos_y_m,pos_z_m,vel_x_mps,vel_y_mps,vel_z_mps,"
+                "terminated\n";
+    for (std::size_t ti = 0; ti < r.timestamps_s.size(); ++ti) {
+      for (const auto& e : r.entities) {
+        if (ti < e.start_index || ti - e.start_index >= e.position_m.size()) continue;
+        const auto& p = e.position_m[ti - e.start_index];
+        const auto& v = e.velocity_mps[ti - e.start_index];
+        entities << r.timestamps_s[ti] << ',' << e.entity_id << ',' << e.kind << ',' << e.model
+                 << ',' << p.x << ',' << p.y << ',' << p.z << ',' << v.x << ',' << v.y << ',' << v.z
+                 << ',' << (e.terminated ? 1 : 0) << '\n';
+      }
+    }
+    return {{"entities.csv", entities.str()}};
+  }
+
   auto fmt = [](std::ostringstream& os) { os.precision(9); };
 
   std::ostringstream veh, tgt, gnc, sens, trk, disc;

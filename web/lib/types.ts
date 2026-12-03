@@ -115,6 +115,25 @@ export interface SimConfig {
 // Output result (§2)
 // ----------------------------------------------------------------------------
 
+/** Heterogeneous entity result metadata (result schema version 2). */
+export interface EntityTerminalState {
+  code: string;
+  time_s: number;
+  reason: string;
+}
+
+export interface EntityResult {
+  entity_id: string;
+  kind: 'aircraft' | 'ground_vehicle' | 'surface_vessel' | 'spacecraft';
+  model: string;
+  start_index: number;
+  terminal: EntityTerminalState | null;
+  channels: {
+    position_m: number[][];
+    velocity_mps: number[][];
+  };
+}
+
 /** Columnar time-series channels. Every array shares the same length as `t`. */
 export interface SimSeries {
   t: number[];
@@ -173,6 +192,10 @@ export interface SimSeries {
 /** Result contract version. Missing on legacy JSON is interpreted as result schema version 1. */
 export interface SimResult {
   schema_version?: number;
+  scenario_id?: string;
+  frame?: string;
+  timestamps_s?: number[];
+  entities?: EntityResult[];
   scenario: string;
   model: ModelKind;
   seed: number;

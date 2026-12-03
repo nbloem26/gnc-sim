@@ -2,7 +2,8 @@
 
 namespace gncsim {
 
-inline constexpr int kConfigSchemaVersion = 1;
-inline constexpr int kResultSchemaVersion = 1;
+inline constexpr int kConfigSchemaVersion = 2;
+inline constexpr int kResultSchemaVersion = 2;
+inline constexpr int kLegacySchemaVersion = 1;
 
 }  // namespace gncsim

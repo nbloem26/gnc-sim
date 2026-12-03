@@ -85,9 +85,30 @@ struct Frame {
   double seeker_los_true = 0.0, seeker_los_meas = 0.0;  // [rad]
 };
 
+struct EntityTerminalState {
+  std::string code;
+  double time_s = 0.0;
+  std::string reason;
+};
+
+struct EntityResult {
+  std::string entity_id;
+  std::string kind;
+  std::string model;
+  std::size_t start_index = 0;
+  bool terminated = false;
+  EntityTerminalState terminal;
+  std::vector<Vector3> position_m;
+  std::vector<Vector3> velocity_mps;
+};
+
 // Complete result of one simulation run: metadata + time series. Pure in-memory; no file I/O.
 struct SimResult {
   int schema_version = 1;
+  std::string scenario_id;
+  std::string frame = "enu-wgs84";
+  std::vector<double> timestamps_s;
+  std::vector<EntityResult> entities;
   std::string scenario;
   std::string model;  // "3dof" | "6dof"
   std::uint64_t seed = 0;

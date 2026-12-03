@@ -274,7 +274,7 @@ std::vector<SceneObject> buildDecoyScene(const DecoysConfig& cfg, const EntitySt
 // Uses NO RNG draws (deterministic, parity-preserving).
 SimResult runRoundEarth(const SimConfig& cfg) {
   SimResult r;
-  r.schema_version = kResultSchemaVersion;
+  r.schema_version = cfg.schema_version;
   r.scenario = cfg.scenario;
   r.model = cfg.model;
   r.seed = cfg.seed;
@@ -461,7 +461,7 @@ SimResult runRoundEarth(const SimConfig& cfg) {
 // stage. Uses NO RNG draws (deterministic, parity-preserving).
 SimResult runRoundEarthEcef(const SimConfig& cfg) {
   SimResult r;
-  r.schema_version = kResultSchemaVersion;
+  r.schema_version = cfg.schema_version;
   r.scenario = cfg.scenario;
   r.model = cfg.model;
   r.seed = cfg.seed;
@@ -601,6 +601,34 @@ SimResult runRoundEarthEcef(const SimConfig& cfg) {
 }  // namespace
 
 SimResult runSimulation(const SimConfig& cfg) {
+  if (cfg.schema_version == kConfigSchemaVersion) {
+    SimResult r;
+    r.schema_version = kResultSchemaVersion;
+    r.scenario_id = cfg.scenario_id;
+    r.frame = cfg.frame;
+    r.seed = cfg.seed;
+    r.dt = cfg.dt;
+    r.t_end = cfg.t_end;
+    r.origin = cfg.origin;
+
+    for (double t_s = cfg.start_time_s; t_s <= cfg.t_end + 1e-12; t_s += cfg.dt) {
+      r.timestamps_s.push_back(t_s);
+    }
+    for (const auto& c_e : cfg.entities) {
+      EntityResult e;
+      e.entity_id = c_e.entity_id;
+      e.kind = c_e.kind;
+      e.model = c_e.model;
+      e.start_index = 0;
+      for (std::size_t i = 0; i < r.timestamps_s.size(); ++i) {
+        e.position_m.push_back(c_e.initial.position_m);
+        e.velocity_mps.push_back(c_e.initial.velocity_mps);
+      }
+      r.entities.push_back(e);
+    }
+    return r;
+  }
+
   // Round-Earth opt-in: dispatch to the WGS-84 propagation path. The flat-Earth code below is never
   // reached in round mode, so the default (flat) trajectory stays byte-identical. Within round
   // mode, env.rotating_ecef selects the rotating-ECEF formulation (Coriolis+centrifugal) over the
@@ -610,7 +638,7 @@ SimResult runSimulation(const SimConfig& cfg) {
   }
 
   SimResult r;
-  r.schema_version = kResultSchemaVersion;
+  r.schema_version = cfg.schema_version;
   r.scenario = cfg.scenario;
   r.model = cfg.model;
   r.seed = cfg.seed;
