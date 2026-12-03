@@ -1,0 +1,36 @@
+{
+  "schema_version": 2,
+  "scenario_id": "entity_lifecycle",
+  "frame": "enu-wgs84",
+  "origin": { "lat0_deg": 28.4889, "lon0_deg": -80.5778, "alt0_m": 0.0 },
+  "start_time_s": 0.0,
+  "end_time_s": 1.0,
+  "dt_s": 0.01,
+  "seed": 42,
+  "entities": [
+    {
+      "entity_id": "aircraft-1",
+      "kind": "aircraft",
+      "model": "fixed_wing_3dof",
+      "initial": { "position_m": [1000.0, 500.0, 3000.0], "velocity_mps": [100.0, 20.0, 5.0] }
+    },
+    {
+      "entity_id": "ground-1",
+      "kind": "ground_vehicle",
+      "model": "kinematic_bicycle",
+      "initial": { "position_m": [0.0, 0.0, 5.0], "velocity_mps": [12.0, 0.0, 0.0] }
+    },
+    {
+      "entity_id": "stationary-1",
+      "kind": "test",
+      "model": "stationary_test",
+      "initial": { "position_m": [10.0, 20.0, 30.0], "velocity_mps": [0.0, 0.0, 0.0] }
+    },
+    {
+      "entity_id": "moving-1",
+      "kind": "test",
+      "model": "constant_velocity_test",
+      "initial": { "position_m": [0.0, 0.0, 0.0], "velocity_mps": [2.0, 0.0, 0.0] }
+    }
+  ]
+}

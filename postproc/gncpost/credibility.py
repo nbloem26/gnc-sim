@@ -385,6 +385,7 @@ def assess(
     assessment = CredibilityAssessment()
     # Iterate the shipped set in a stable (family, key) order for deterministic output.
     for family in (
+        "Entity",
         "Guidance",
         "Navigation",
         "Dynamics",

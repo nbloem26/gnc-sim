@@ -155,6 +155,18 @@ Models are selected from the config (see [DATA_CONTRACT.md](DATA_CONTRACT.md)):
 
 ---
 
+## Heterogeneous entity lifecycle
+
+### `stationary_test` and `constant_velocity_test`
+
+These are independently testable entity registry adapters. They are not vehicle dynamics claims:
+- Stationary state remains fixed and only simulation time advances.
+- Constant-velocity state advances by `position_m += velocity_mps × dt_s` with fixed-step integration.
+- Both support the `enu-wgs84` frame and `fast` fidelity tier.
+- They are used to verify lifecycle, registry, and scheduler independence; real aircraft, ground, and marine dynamics are separate issues.
+
+Evidence: `tests/entity_lifecycle_test.cpp` and the `entity_lifecycle` parity fixture.
+
 ## Dynamics
 
 ### `3dof` — Point-mass translational dynamics

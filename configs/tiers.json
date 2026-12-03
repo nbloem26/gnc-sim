@@ -22,6 +22,12 @@
     "  guard can prove every fast-tier model is reachable from at least one parity-checked config."
   ],
   "models": {
+    "Entity": {
+      "fixed_wing_3dof": "fast",
+      "kinematic_bicycle": "fast",
+      "stationary_test": "fast",
+      "constant_velocity_test": "fast"
+    },
     "Guidance": {
       "pronav": "fast",
       "apn": "fast",
@@ -57,6 +63,7 @@
     }
   },
   "fast_tier_configs": [
+    "entity_lifecycle",
     "homing_3dof",
     "homing_6dof",
     "homing_3dof_ekf",
@@ -79,6 +86,7 @@
     "track_phenomenology"
   ],
   "config_models": {
+    "entity_lifecycle": ["fixed_wing_3dof", "kinematic_bicycle", "stationary_test", "constant_velocity_test"],
     "homing_3dof": ["pronav", "alpha_beta", "3dof", "flat", "constant"],
     "homing_6dof": ["pronav", "alpha_beta", "6dof", "flat", "constant"],
     "homing_3dof_ekf": ["pronav", "ekf", "3dof", "flat", "constant"],

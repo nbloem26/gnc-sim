@@ -104,7 +104,7 @@ SimConfig loadConfigFromString(const std::string& json_text) {
         throw std::runtime_error("duplicate entity_id '" + e.entity_id + "'");
       }
       if (e.kind != "aircraft" && e.kind != "ground_vehicle" && e.kind != "surface_vessel" &&
-          e.kind != "spacecraft") {
+          e.kind != "spacecraft" && e.kind != "test") {
         throw std::runtime_error("unknown entity kind '" + e.kind + "'");
       }
       if (e.model.empty()) throw std::runtime_error("entity model must be non-empty");
