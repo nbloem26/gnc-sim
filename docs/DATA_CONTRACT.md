@@ -8,6 +8,10 @@ The in-code authority is [`core/include/gncsim/core/Types.hpp`](../core/include/
 Units: SI throughout — metres, m/s, m/s², radians, kg, seconds, kelvin, pascal. Frame is local
 **ENU** (x=East, y=North, z=Up) about a geodetic origin recorded in the manifest.
 
+The versioned heterogeneous-entity proposal is documented in
+[`MULTI_ENTITY_CONTRACT.md`](MULTI_ENTITY_CONTRACT.md), with mixed aircraft/ground fixtures under
+[`examples/`](examples/). It is a design document until issue #129 approves and implements it.
+
 ## Schema versioning
 
 Config and result schemas have independent integer major versions. The config key is
