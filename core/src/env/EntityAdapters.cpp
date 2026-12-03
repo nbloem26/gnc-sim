@@ -26,7 +26,6 @@ Vector3 entityVelocityEnuToEci(const Vector3& position_m, const Vector3& velocit
 Vector3 entityVelocityEciToEnu(const Vector3& position_eci_m, const Vector3& velocity_eci_mps,
                                const GeodeticOrigin& origin, double time_s) {
   const Vector3 v_ecef_mps = eciVelToEcef(position_eci_m, velocity_eci_mps, time_s);
-  const Vector3 r_ecef_m = eciToEcef(position_eci_m, time_s);
   return ecefVecToEnu(v_ecef_mps, origin);
 }
 

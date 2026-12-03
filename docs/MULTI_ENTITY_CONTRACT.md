@@ -159,6 +159,12 @@ Issue #129 implements the following minimal, non-dynamic migration:
   result contains `timestamps_s` and `entities`, and `manifest.json` contains entity metadata.
 - Schema-2 parsing validates non-empty unique IDs, allowed kinds, non-empty models, 3-vectors,
   and the `enu-wgs84` frame. Duplicate IDs and unknown kinds fail explicitly.
+- A shared fixed-step scheduler represents time with exact nanosecond integer ticks. The authoritative
+  timestamps are derived once from `start_time_s`, `end_time_s`, and `dt_s`/`dt`; no cumulative floating-
+  point time is used. Existing schema-v1 fixed-step runners remain unchanged.
+- Stable update order is environment, entity dynamics, model subsystems, then events.
+- Per-entity/per-subsystem random streams are split deterministically from the scenario seed,
+  entity index, and subsystem index so an unrelated entity cannot perturb existing streams.
 - No vehicle dynamics execute in this migration: the entity states are deterministic serialization
   fixtures with initial position/velocity preserved at every timestamp. Issue #130–#131 add frames
   and scheduled execution.

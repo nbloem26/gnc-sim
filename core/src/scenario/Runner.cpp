@@ -30,6 +30,7 @@
 #include "gncsim/gnc/TargetTrackEkf.hpp"
 #include "gncsim/model/Interfaces.hpp"
 #include "gncsim/model/Registry.hpp"
+#include "gncsim/scenario/EntityScheduler.hpp"
 #include "gncsim/sensors/Sensors.hpp"
 
 namespace gncsim {
@@ -611,9 +612,7 @@ SimResult runSimulation(const SimConfig& cfg) {
     r.t_end = cfg.t_end;
     r.origin = cfg.origin;
 
-    for (double t_s = cfg.start_time_s; t_s <= cfg.t_end + 1e-12; t_s += cfg.dt) {
-      r.timestamps_s.push_back(t_s);
-    }
+    r.timestamps_s = authoritativeEntityTimestamps(cfg);
     for (const auto& c_e : cfg.entities) {
       EntityResult e;
       e.entity_id = c_e.entity_id;
