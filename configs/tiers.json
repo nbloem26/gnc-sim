@@ -25,6 +25,7 @@
     "Entity": {
       "fixed_wing_3dof": "fast",
       "kinematic_bicycle": "fast",
+      "surface_vessel_kinematic": "fast",
       "stationary_test": "fast",
       "constant_velocity_test": "fast"
     },
@@ -86,7 +87,7 @@
     "track_phenomenology"
   ],
   "config_models": {
-    "entity_lifecycle": ["fixed_wing_3dof", "kinematic_bicycle", "stationary_test", "constant_velocity_test"],
+    "entity_lifecycle": ["fixed_wing_3dof", "kinematic_bicycle", "surface_vessel_kinematic", "stationary_test", "constant_velocity_test"],
     "homing_3dof": ["pronav", "alpha_beta", "3dof", "flat", "constant"],
     "homing_6dof": ["pronav", "alpha_beta", "6dof", "flat", "constant"],
     "homing_3dof_ekf": ["pronav", "ekf", "3dof", "flat", "constant"],

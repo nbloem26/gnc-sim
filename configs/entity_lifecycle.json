@@ -21,6 +21,12 @@
       "initial": { "position_m": [0.0, 0.0, 5.0], "velocity_mps": [12.0, 0.0, 0.0] }
     },
     {
+      "entity_id": "vessel-1",
+      "kind": "surface_vessel",
+      "model": "surface_vessel_kinematic",
+      "initial": { "position_m": [0.0, 0.0, 0.0], "velocity_mps": [8.0, 0.0, 0.0], "heading_rad": 0.0, "desired_speed_mps": 8.0, "desired_heading_rad": 0.0, "max_speed_mps": 25.0, "max_turn_radps": 0.25, "current_east_mps": 0.5, "current_north_mps": 0.0 }
+    },
+    {
       "entity_id": "stationary-1",
       "kind": "test",
       "model": "stationary_test",
