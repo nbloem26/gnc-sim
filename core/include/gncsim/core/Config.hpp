@@ -511,8 +511,25 @@ struct ManyOnManyConfig {
   int num_trials = 0;
 };
 
+struct EntityInitialConfig {
+  Vector3 position_m;
+  Vector3 velocity_mps;
+};
+
+struct EntityConfig {
+  std::string entity_id;
+  std::string kind;
+  std::string model;
+  EntityInitialConfig initial;
+};
+
 struct SimConfig {
   int schema_version = 1;
+  std::string scenario_id;
+  std::string frame = "enu-wgs84";
+  double start_time_s = 0.0;
+  std::vector<EntityConfig> entities;
+
   std::string scenario = "homing";
   std::string model = "3dof";  // "3dof" | "6dof" | "6dof_hifi" (issue #35)
   std::uint64_t seed = 1;

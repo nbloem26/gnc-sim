@@ -69,11 +69,17 @@ function run = load_run(run_dir)
     end
 
     % --- Convenience accessors mirroring the Python Run properties ---
+    if run.result_schema_version == 2 && isfield(run.manifest, 'entities')
+        run.entities = run.manifest.entities;
+    else
+        run.entities = struct([]);
+    end
+
     if isfield(run.manifest, 'schema_version')
         run.result_schema_version = double(run.manifest.schema_version);
-        if run.result_schema_version ~= 1
+        if run.result_schema_version ~= 1 && run.result_schema_version ~= 2
             error('load_run:unsupportedSchema', ...
-                  'unsupported result schema_version %g; supported version is 1', ...
+                  'unsupported result schema_version %g; supported versions are 1 and 2', ...
                   run.result_schema_version);
         end
     else

@@ -13,6 +13,7 @@
 #include "gncsim/math/Integrators.hpp"
 #include "gncsim/math/Quaternion.hpp"
 #include "gncsim/math/Vector3.hpp"
+#include "gncsim/scenario/Runner.hpp"
 
 using namespace gncsim;
 
@@ -87,7 +88,11 @@ TEST(Config, ParsesAndDefaults) {
 
 TEST(Config, SchemaVersionPolicy) {
   EXPECT_THROW(loadConfigFromString(R"({"schema_version":"1"})"), std::runtime_error);
-  EXPECT_THROW(loadConfigFromString(R"({"schema_version":2})"), std::runtime_error);
+  const SimConfig next =
+      loadConfigFromString(R"({"schema_version":2,"scenario_id":"test","entities":[]})");
+  EXPECT_EQ(next.schema_version, 2);
+
+  EXPECT_THROW(loadConfigFromString(R"({"schema_version":3})"), std::runtime_error);
 
   const SimConfig legacy = loadConfigFromString(R"({"scenario":"homing"})");
   EXPECT_EQ(legacy.schema_version, 1);
@@ -104,6 +109,39 @@ TEST(Config, LaunchVelocity) {
   EXPECT_NEAR(vel.z, 100.0, 1e-9);
   EXPECT_NEAR(vel.x, 0.0, 1e-9);
   EXPECT_NEAR(vel.y, 0.0, 1e-9);
+}
+
+TEST(MultiEntity, ParsesFixtureAndSerializes) {
+  const std::string txt = R"({
+    "schema_version":2,"scenario_id":"mixed","frame":"enu-wgs84","seed":1,
+    "dt_s":0.005,"end_time_s":0.010,
+    "entities":[
+      {"entity_id":"aircraft-1","kind":"aircraft","model":"fixed_wing_3dof",
+       "initial":{"position_m":[1000,500,3000],"velocity_mps":[100,20,5]}},
+      {"entity_id":"ground-1","kind":"ground_vehicle","model":"kinematic_bicycle",
+       "initial":{"position_m":[0,0,5],"velocity_mps":[12,0,0]}}
+    ]
+  })";
+  const SimConfig c = loadConfigFromString(txt);
+  EXPECT_EQ(c.entities.size(), 2u);
+  EXPECT_THROW(
+      loadConfigFromString(
+          R"({"schema_version":2,"scenario_id":"bad","entities":[{"entity_id":"x","kind":"unknown","model":"m","initial":{"position_m":[0,0,0],"velocity_mps":[0,0,0]}}]})"),
+      std::runtime_error);
+  EXPECT_THROW(
+      loadConfigFromString(
+          R"({"schema_version":2,"scenario_id":"bad","entities":[{"entity_id":"x","kind":"aircraft","model":"m","initial":{"position_m":[0,0,0],"velocity_mps":[0,0,0]}},{"entity_id":"x","kind":"aircraft","model":"m","initial":{"position_m":[0,0,0],"velocity_mps":[0,0,0]}}]})"),
+      std::runtime_error);
+
+  const SimResult r = runSimulation(c);
+  const auto parsed = nlohmann::json::parse(toJsonString(r));
+  EXPECT_EQ(parsed["schema_version"].get<int>(), 2);
+  EXPECT_EQ(parsed["entities"].size(), 2u);
+  EXPECT_EQ(parsed["timestamps_s"].size(), 3u);
+
+  const auto csv = toCsvFiles(r);
+  ASSERT_TRUE(csv.count("entities.csv"));
+  EXPECT_NE(csv.at("entities.csv").find("aircraft-1"), std::string::npos);
 }
 
 TEST(Serialize, JsonRoundTripAndCsv) {

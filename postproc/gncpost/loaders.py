@@ -63,10 +63,10 @@ def load_run(run_dir: str | Path) -> Run:
     if mpath.exists():
         manifest = json.loads(mpath.read_text())
         result_schema_version = manifest.get("schema_version", 1)
-        if result_schema_version != 1:
+        if result_schema_version not in (1, 2):
             raise ValueError(
                 f"unsupported result schema_version {result_schema_version}; "
-                "supported version is 1; use a matching gnc-sim release"
+                "supported versions are 1 and 2; use a matching gnc-sim release"
             )
 
     return Run(

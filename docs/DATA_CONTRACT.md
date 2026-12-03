@@ -15,13 +15,14 @@ The versioned heterogeneous-entity proposal is documented in
 ## Schema versioning
 
 Config and result schemas have independent integer major versions. The config key is
-`schema_version`; current configs and results use version `1`. Config parsing accepts a missing key
-as legacy version `1`, accepts exactly supported version `1`, and rejects string or unsupported
+`schema_version`. Config parsing accepts missing keys as legacy version `1`, accepts supported
+versions `1` and `2`, and rejects string or unsupported
 versions with an actionable error. A change to field meaning or to the shape/identity of a config or
 result is a breaking change and increments the relevant major version. Additive optional metadata
 may remain in the same major version only when all existing consumers can ignore it safely.
 
-A result JSON object carries `schema_version`. A native run's `manifest.json` carries the same value.
+A result JSON object carries `schema_version` (`1` for legacy single-engagement runs and `2` for
+multi-entity runs). A native run's `manifest.json` carries the same value.
 CSV telemetry has no new channel or header column because channel names are contract-stable: interpret
 its version from `manifest.json` (or result JSON when a JSON artifact accompanies it). Missing result
 or manifest metadata is legacy result schema `1`. Unsupported future result-major versions must fail

@@ -4,6 +4,7 @@
 #include <cmath>
 #include <nlohmann/json.hpp>
 #include <stdexcept>
+#include <unordered_set>
 
 #include "gncsim/core/Schema.hpp"
 
@@ -57,21 +58,76 @@ SimConfig loadConfigFromString(const std::string& json_text) {
       throw std::runtime_error("config schema_version must be an integer");
     }
     const int version = j["schema_version"].get<int>();
-    if (version != kConfigSchemaVersion) {
+    if (version != kLegacySchemaVersion && version != kConfigSchemaVersion) {
       throw std::runtime_error("unsupported config schema_version " + std::to_string(version) +
-                               "; supported version is " + std::to_string(kConfigSchemaVersion) +
+                               "; supported versions are " + std::to_string(kLegacySchemaVersion) +
+                               " and " + std::to_string(kConfigSchemaVersion) +
                                "; use a matching gnc-sim release or migrate the config");
     }
   }
 
   SimConfig c;
-  c.schema_version = kConfigSchemaVersion;
+  c.schema_version =
+      j.contains("schema_version") ? j["schema_version"].get<int>() : kLegacySchemaVersion;
+  c.scenario_id = get_or<std::string>(j, "scenario_id", c.scenario_id);
+  c.frame = get_or<std::string>(j, "frame", c.frame);
+  c.start_time_s = get_or<double>(j, "start_time_s", c.start_time_s);
   c.scenario = get_or<std::string>(j, "scenario", c.scenario);
   c.model = get_or<std::string>(j, "model", c.model);
   c.seed = get_or<std::uint64_t>(j, "seed", c.seed);
-  c.dt = get_or<double>(j, "dt", c.dt);
-  c.t_end = get_or<double>(j, "t_end", c.t_end);
+  c.dt = get_or<double>(j, "dt_s", get_or<double>(j, "dt", c.dt));
+  c.t_end = get_or<double>(j, "end_time_s", get_or<double>(j, "t_end", c.t_end));
   c.integrator = parseIntegrator(get_or<std::string>(j, "integrator", "rk4"));
+
+  if (c.schema_version == kConfigSchemaVersion) {
+    if (!j.contains("entities") || !j["entities"].is_array()) {
+      throw std::runtime_error("config schema_version 2 requires an entities array");
+    }
+    if (!j.contains("scenario_id") || !j["scenario_id"].is_string() ||
+        j["scenario_id"].get<std::string>().empty()) {
+      throw std::runtime_error("config schema_version 2 requires a non-empty scenario_id");
+    }
+    if (c.frame != "enu-wgs84") {
+      throw std::runtime_error("unsupported entity frame '" + c.frame +
+                               "'; supported frame is enu-wgs84");
+    }
+
+    std::unordered_set<std::string> ids;
+    for (const auto& ej : j["entities"]) {
+      if (!ej.is_object()) throw std::runtime_error("entity entry must be a JSON object");
+      EntityConfig e;
+      e.entity_id = get_or<std::string>(ej, "entity_id", "");
+      e.kind = get_or<std::string>(ej, "kind", "");
+      e.model = get_or<std::string>(ej, "model", "");
+      if (e.entity_id.empty()) throw std::runtime_error("entity_id must be non-empty");
+      if (!ids.insert(e.entity_id).second) {
+        throw std::runtime_error("duplicate entity_id '" + e.entity_id + "'");
+      }
+      if (e.kind != "aircraft" && e.kind != "ground_vehicle" && e.kind != "surface_vessel" &&
+          e.kind != "spacecraft") {
+        throw std::runtime_error("unknown entity kind '" + e.kind + "'");
+      }
+      if (e.model.empty()) throw std::runtime_error("entity model must be non-empty");
+
+      if (!ej.contains("initial") || !ej["initial"].is_object()) {
+        throw std::runtime_error("entity '" + e.entity_id + "' requires an initial object");
+      }
+      const auto& initial = ej["initial"];
+      if (!initial.contains("position_m") || !initial["position_m"].is_array() ||
+          initial["position_m"].size() != 3 || !initial.contains("velocity_mps") ||
+          !initial["velocity_mps"].is_array() || initial["velocity_mps"].size() != 3) {
+        throw std::runtime_error("entity '" + e.entity_id +
+                                 "' initial position_m/velocity_mps must be 3-vectors");
+      }
+      e.initial.position_m = {initial["position_m"][0].get<double>(),
+                              initial["position_m"][1].get<double>(),
+                              initial["position_m"][2].get<double>()};
+      e.initial.velocity_mps = {initial["velocity_mps"][0].get<double>(),
+                                initial["velocity_mps"][1].get<double>(),
+                                initial["velocity_mps"][2].get<double>()};
+      c.entities.push_back(e);
+    }
+  }
 
   if (j.contains("origin")) {
     const auto& o = j["origin"];
