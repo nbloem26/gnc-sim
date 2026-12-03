@@ -171,7 +171,8 @@ def parse_shipped_models(path: Path = REGISTRY_PATH) -> dict[str, list[str]]:
     if entity_registry_path.exists():
         entity_text = entity_registry_path.read_text()
         shipped["Entity"] = []
-        for m in re.findall(r'entity\.model\s*==\s*"([^"]+)"', entity_text):
+        entity_text_for_models = entity_text
+        for m in re.findall(r'entity\.model\s*==\s*"([^"]+)"', entity_text_for_models):
             if m not in shipped["Entity"]:
                 shipped["Entity"].append(m)
 

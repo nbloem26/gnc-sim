@@ -514,6 +514,12 @@ struct ManyOnManyConfig {
 struct EntityInitialConfig {
   Vector3 position_m;
   Vector3 velocity_mps;
+  std::string archetype;
+  double heading_rad = 0.0;
+  double flight_path_angle_rad = 0.0;
+  double desired_speed_mps = -1.0;
+  double desired_heading_rad = -1.0;
+  double desired_fpa_rad = -1.0;
 };
 
 struct EntityConfig {

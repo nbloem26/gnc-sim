@@ -3,6 +3,8 @@
 #include <stdexcept>
 #include <utility>
 
+#include "gncsim/model/FixedWing.hpp"
+
 namespace gncsim {
 
 namespace {
@@ -121,7 +123,22 @@ std::unique_ptr<IEntityModel> EntityModelRegistry::create(const EntityConfig& en
     }
     return model;
   }
-  if (entity.model == "fixed_wing_3dof" || entity.model == "kinematic_bicycle") {
+  if (entity.model == "fixed_wing_3dof") {
+    const std::string archetype =
+        entity.initial.archetype.empty() ? "transport" : entity.initial.archetype;
+    auto model = std::make_unique<FixedWingEntityModel>(archetype);
+    const auto metadata = model->metadata();
+    if (metadata.supported_frame != frame) {
+      throw std::invalid_argument("entity model 'fixed_wing_3dof' does not support frame '" +
+                                  frame + "'");
+    }
+    if (metadata.fidelity_tier != tier) {
+      throw std::invalid_argument("entity model 'fixed_wing_3dof' is tier '" +
+                                  metadata.fidelity_tier + "', not '" + tier + "'");
+    }
+    return model;
+  }
+  if (entity.model == "kinematic_bicycle") {
     auto model = std::make_unique<PassthroughEntityModel>(entity.model);
     return model;
   }

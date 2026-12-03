@@ -13,6 +13,13 @@ struct EntityRuntimeState {
   double time_s = 0.0;
   Vector3 position_m;
   Vector3 velocity_mps;
+  double speed_mps = 0.0;
+  double heading_rad = 0.0;
+  double flight_path_angle_rad = 0.0;
+  std::string archetype;
+  double desired_speed_mps = -1.0;
+  double desired_heading_rad = -1.0;
+  double desired_fpa_rad = -1.0;
 };
 
 struct EntityModelTerminalState {

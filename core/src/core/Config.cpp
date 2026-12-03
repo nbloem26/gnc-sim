@@ -125,6 +125,12 @@ SimConfig loadConfigFromString(const std::string& json_text) {
       e.initial.velocity_mps = {initial["velocity_mps"][0].get<double>(),
                                 initial["velocity_mps"][1].get<double>(),
                                 initial["velocity_mps"][2].get<double>()};
+      e.initial.archetype = get_or<std::string>(initial, "archetype", "transport");
+      e.initial.heading_rad = get_or<double>(initial, "heading_rad", 0.0);
+      e.initial.flight_path_angle_rad = get_or<double>(initial, "flight_path_angle_rad", 0.0);
+      e.initial.desired_speed_mps = get_or<double>(initial, "desired_speed_mps", -1.0);
+      e.initial.desired_heading_rad = get_or<double>(initial, "desired_heading_rad", -1.0);
+      e.initial.desired_fpa_rad = get_or<double>(initial, "desired_fpa_rad", -1.0);
       c.entities.push_back(e);
     }
   }

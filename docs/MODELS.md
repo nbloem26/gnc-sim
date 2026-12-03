@@ -155,6 +155,22 @@ Models are selected from the config (see [DATA_CONTRACT.md](DATA_CONTRACT.md)):
 
 ---
 
+## Fixed-wing kinematic 3DOF entities
+
+`fixed_wing_3dof` is a deliberately low-order kinematic model. It advances position in ENU using
+speed, heading, and flight-path angle; it has no aerodynamic forces, stall, propulsion, or energy
+model. Archetypes are illustrative parameter sets:
+
+- `transport`: 45–260 m/s, 8 m/s² acceleration, 0.15 rad/s turn, 0.12 rad/s climb.
+- `trainer`: 25–120 m/s, 5 m/s² acceleration, 0.35 rad/s turn, 0.20 rad/s climb.
+- `small_uav`: 12–55 m/s, 3 m/s² acceleration, 0.60 rad/s turn, 0.35 rad/s climb.
+
+Command inputs are speed, heading, and flight-path-angle targets; speed/turn/climb saturation is
+applied. Altitude ≤0 is `ground_impact`. Validity excludes stall, atmospheric energy, takeoff,
+landing dynamics, and named-aircraft replication.
+
+Evidence: `tests/fixed_wing_test.cpp` and `configs/entity_lifecycle.json`.
+
 ## Heterogeneous entity lifecycle
 
 ### `stationary_test` and `constant_velocity_test`
