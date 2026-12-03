@@ -520,6 +520,11 @@ struct EntityInitialConfig {
   double desired_speed_mps = -1.0;
   double desired_heading_rad = -1.0;
   double desired_fpa_rad = -1.0;
+  double wheelbase_m = 2.7;
+  double max_steering_rad = 0.6;
+  double max_speed_mps = 35.0;
+  double max_accel_mps2 = 3.0;
+  std::vector<std::vector<double>> waypoints_m;
 };
 
 struct EntityConfig {

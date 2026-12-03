@@ -17,6 +17,8 @@ struct EntityRuntimeState {
   double heading_rad = 0.0;
   double flight_path_angle_rad = 0.0;
   std::string archetype;
+  std::vector<Vector3> waypoints_m;
+  std::size_t waypoint_index = 0;
   double desired_speed_mps = -1.0;
   double desired_heading_rad = -1.0;
   double desired_fpa_rad = -1.0;

@@ -155,6 +155,23 @@ Models are selected from the config (see [DATA_CONTRACT.md](DATA_CONTRACT.md)):
 
 ---
 
+## Kinematic bicycle ground vehicles
+
+`kinematic_bicycle` is a low-order, no-tire-dynamics road/path model in ENU. It advances position
+using rear-axle speed and bicycle yaw rate:
+
+- `x_dot = v cos(heading)`
+- `y_dot = v sin(heading)`
+- `heading_dot = v tan(steering) / wheelbase_m`
+
+The default parameters are 2.7 m wheelbase, 0.60 rad steering limit, 35 m/s speed limit, and
+3 m/s² acceleration limit. Initial `waypoints_m` may be supplied as an ordered local 3-vector sequence;
+the first version validates and preserves the route but does not perform network routing or silently
+teleport around unsupported geometry. Reverse motion is supported numerically by negative speed.
+Traffic rules, collisions, tire forces, and GIS ingestion are out of scope.
+
+Evidence: `tests/kinematic_bicycle_test.cpp`.
+
 ## Fixed-wing kinematic 3DOF entities
 
 `fixed_wing_3dof` is a deliberately low-order kinematic model. It advances position in ENU using
