@@ -163,6 +163,10 @@ Issue #129 implements the following minimal, non-dynamic migration:
   timestamps are derived once from `start_time_s`, `end_time_s`, and `dt_s`/`dt`; no cumulative floating-
   point time is used. Existing schema-v1 fixed-step runners remain unchanged.
 - Stable update order is environment, entity dynamics, model subsystems, then events.
+- Schema-v2 results include an ordered `events` array. Events use exact integer `tick`, contract
+  `time_s`, monotonically increasing `sequence`, `type`, optional `entity_id`, and typed payload
+  code/reason fields. Same-tick terminal events are ordered by entity input array index. A terminal
+  entity emits no later samples or events and other entities continue to the shared horizon.
 - Per-entity/per-subsystem random streams are split deterministically from the scenario seed,
   entity index, and subsystem index so an unrelated entity cannot perturb existing streams.
 - No vehicle dynamics execute in this migration: the entity states are deterministic serialization

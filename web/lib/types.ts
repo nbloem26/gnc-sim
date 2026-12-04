@@ -122,6 +122,15 @@ export interface EntityTerminalState {
   reason: string;
 }
 
+export interface SimulationEvent {
+  tick: number;
+  time_s: number;
+  sequence: number;
+  type: 'scenario_start' | 'entity_terminal' | 'simulation_end' | string;
+  entity_id: string;
+  payload: { code: string; reason: string };
+}
+
 export interface EntityResult {
   entity_id: string;
   kind: 'aircraft' | 'ground_vehicle' | 'surface_vessel' | 'spacecraft';
@@ -196,6 +205,7 @@ export interface SimResult {
   frame?: string;
   timestamps_s?: number[];
   entities?: EntityResult[];
+  events?: SimulationEvent[];
   scenario: string;
   model: ModelKind;
   seed: number;

@@ -615,7 +615,10 @@ SimResult runSimulation(const SimConfig& cfg) {
 
     r.timestamps_s = authoritativeEntityTimestamps(cfg);
     EntityModelRegistry registry;
-    for (const auto& c_e : cfg.entities) {
+    r.events.push_back(
+        {0, cfg.start_time_s, 0, "scenario_start", "", "", "shared simulation started"});
+    for (std::size_t entity_index = 0; entity_index < cfg.entities.size(); ++entity_index) {
+      const auto& c_e = cfg.entities[entity_index];
       auto model = registry.create(c_e, cfg.frame, "fast");
       EntityResult e;
       e.entity_id = c_e.entity_id;
@@ -637,10 +640,18 @@ SimResult runSimulation(const SimConfig& cfg) {
           e.terminal.code = terminal.code;
           e.terminal.time_s = r.timestamps_s[i];
           e.terminal.reason = terminal.reason;
+          const std::uint64_t tick = static_cast<std::uint64_t>(r.timestamps_s[i] * 1e9 + 0.5);
+          r.events.push_back({tick, r.timestamps_s[i], r.events.size(), "entity_terminal",
+                              e.entity_id, terminal.code, terminal.reason});
+          break;
         }
       }
       r.entities.push_back(e);
     }
+    const double end_time_s = r.timestamps_s.empty() ? cfg.t_end : r.timestamps_s.back();
+    const std::uint64_t end_tick = static_cast<std::uint64_t>(end_time_s * 1e9 + 0.5);
+    r.events.push_back(
+        {end_tick, end_time_s, r.events.size(), "simulation_end", "", "", "scenario completed"});
     return r;
   }
 
