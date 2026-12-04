@@ -13,6 +13,7 @@ import SensorsPanel from '@/components/SensorsPanel';
 import EnvironmentPanel from '@/components/EnvironmentPanel';
 import MonteCarloPanel from '@/components/MonteCarloPanel';
 import ValidationFigures from '@/components/ValidationFigures';
+import ReplayControls from '@/components/ReplayControls';
 
 // Ground track pulls in Leaflet (window-bound) — load client-only, no SSR.
 // It is composed inside the merged "Trajectory & Ground Track" tab, whose
@@ -64,6 +65,7 @@ export default function Home() {
   const [mock, setMock] = useState(false);
   const [modeKnown, setModeKnown] = useState(false);
   const [activeTab, setActiveTab] = useState('trajectory');
+  const [replayTime, setReplayTime] = useState(0);
   // Top-level surface: the engagement Simulator, interactive Studios, or the
   // globe-based scenario Author (issue #120).
   const [area, setArea] = useState<'simulator' | 'studios' | 'author'>(
@@ -108,6 +110,16 @@ export default function Home() {
   const tabs = useMemo<TabDef[]>(() => {
     if (!result) return [];
     return [
+      {
+        id: 'replay',
+        label: 'Heterogeneous Replay',
+        render: () => (
+          <div>
+            <ReplayControls result={result} time_s={replayTime} onTimeChange={setReplayTime} />
+            <CesiumGlobe result={result} />
+          </div>
+        ),
+      },
       {
         id: 'trajectory',
         label: 'Trajectory & Ground Track',
