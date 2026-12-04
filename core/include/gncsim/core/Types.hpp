@@ -85,6 +85,16 @@ struct Frame {
   double seeker_los_true = 0.0, seeker_los_meas = 0.0;  // [rad]
 };
 
+struct SimulationEvent {
+  std::uint64_t tick = 0;
+  double time_s = 0.0;
+  std::uint64_t sequence = 0;
+  std::string type;
+  std::string entity_id;
+  std::string payload_code;
+  std::string payload_reason;
+};
+
 struct EntityTerminalState {
   std::string code;
   double time_s = 0.0;
@@ -109,6 +119,7 @@ struct SimResult {
   std::string frame = "enu-wgs84";
   std::vector<double> timestamps_s;
   std::vector<EntityResult> entities;
+  std::vector<SimulationEvent> events;
   std::string scenario;
   std::string model;  // "3dof" | "6dof"
   std::uint64_t seed = 0;

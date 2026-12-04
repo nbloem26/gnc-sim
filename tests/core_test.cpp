@@ -138,6 +138,9 @@ TEST(MultiEntity, ParsesFixtureAndSerializes) {
   EXPECT_EQ(parsed["schema_version"].get<int>(), 2);
   EXPECT_EQ(parsed["entities"].size(), 2u);
   EXPECT_EQ(parsed["timestamps_s"].size(), 3u);
+  ASSERT_TRUE(parsed.contains("events"));
+  EXPECT_EQ(parsed["events"][0]["type"], "scenario_start");
+  EXPECT_EQ(parsed["events"][parsed["events"].size() - 1]["type"], "simulation_end");
 
   const auto csv = toCsvFiles(r);
   ASSERT_TRUE(csv.count("entities.csv"));

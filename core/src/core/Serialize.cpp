@@ -187,6 +187,17 @@ std::string toJsonString(const SimResult& r, int indent) {
       entities.push_back(entity);
     }
     out["entities"] = entities;
+    json events = json::array();
+    for (const auto& event : r.events) {
+      events.push_back(
+          {{"tick", event.tick},
+           {"time_s", event.time_s},
+           {"sequence", event.sequence},
+           {"type", event.type},
+           {"entity_id", event.entity_id},
+           {"payload", {{"code", event.payload_code}, {"reason", event.payload_reason}}}});
+    }
+    out["events"] = events;
   } else {
     out["series"] = seriesObject(r);
   }
@@ -216,6 +227,17 @@ std::string toManifestJson(const SimResult& r, const std::string& config_echo) {
                           {"channels", channels}});
     }
     out["entities"] = entities;
+    json events = json::array();
+    for (const auto& event : r.events) {
+      events.push_back(
+          {{"tick", event.tick},
+           {"time_s", event.time_s},
+           {"sequence", event.sequence},
+           {"type", event.type},
+           {"entity_id", event.entity_id},
+           {"payload", {{"code", event.payload_code}, {"reason", event.payload_reason}}}});
+    }
+    out["events"] = events;
   }
   out["num_frames"] = r.frames.size();
   if (!config_echo.empty()) {
@@ -230,6 +252,14 @@ std::string toManifestJson(const SimResult& r, const std::string& config_echo) {
 
 std::map<std::string, std::string> toCsvFiles(const SimResult& r) {
   if (r.schema_version == 2) {
+    std::ostringstream events;
+    events.precision(9);
+    events << "tick,time_s,sequence,type,entity_id,payload_code,payload_reason\n";
+    for (const auto& event : r.events) {
+      events << event.tick << ',' << event.time_s << ',' << event.sequence << ',' << event.type
+             << ',' << event.entity_id << ',' << event.payload_code << ',' << event.payload_reason
+             << '\n';
+    }
     std::ostringstream entities;
     entities.precision(9);
     entities << "t,entity_id,kind,model,pos_x_m,pos_y_m,pos_z_m,vel_x_mps,vel_y_mps,vel_z_mps,"
@@ -244,7 +274,7 @@ std::map<std::string, std::string> toCsvFiles(const SimResult& r) {
                  << ',' << (e.terminated ? 1 : 0) << '\n';
       }
     }
-    return {{"entities.csv", entities.str()}};
+    return {{"entities.csv", entities.str()}, {"events.csv", events.str()}};
   }
 
   auto fmt = [](std::ostringstream& os) { os.precision(9); };
