@@ -206,6 +206,20 @@ CANONICAL: list[GoldenCase] = [
     #     phenomenology). They are golden-checked here so the hi-fi tier has a regression net, exactly
     #     as configs/tiers.json `hifi_configs` claims (asserted by postproc/tests/test_tiers.py). ---
     GoldenCase(
+        "aircraft_6dof",
+        seed=151,
+        kind="single",
+        tols={
+            "num_frames": Tol(),
+            "entity_final_x_m": Tol(abs=0.1, rel=1e-4),
+            "entity_final_y_m": Tol(abs=0.1),
+            "entity_final_z_m": Tol(abs=0.1, rel=1e-4),
+            "entity_final_vx_mps": Tol(abs=0.02, rel=1e-4),
+            "entity_final_vy_mps": Tol(abs=0.02),
+            "entity_final_vz_mps": Tol(abs=0.02),
+        },
+    ),
+    GoldenCase(
         "homing_6dof_hifi",
         seed=1,
         kind="single",
@@ -327,6 +341,21 @@ def _run_single(case: GoldenCase, tmp: Path) -> dict[str, float]:
         }
     if "launch_time" in case.tols:
         metrics["launch_time"] = float(man.get("launch_time", 0.0))
+    if man.get("schema_version") == 2 and man.get("entities"):
+        entity = man["entities"][0]
+        channels = entity["channels"]
+        final_position_m = channels["position_m"][-1]
+        final_velocity_mps = channels["velocity_mps"][-1]
+        metrics.update(
+            {
+                "entity_final_x_m": float(final_position_m[0]),
+                "entity_final_y_m": float(final_position_m[1]),
+                "entity_final_z_m": float(final_position_m[2]),
+                "entity_final_vx_mps": float(final_velocity_mps[0]),
+                "entity_final_vy_mps": float(final_velocity_mps[1]),
+                "entity_final_vz_mps": float(final_velocity_mps[2]),
+            }
+        )
     # Schema-v2 trajectory samples use one shared tolerance; schema-v1 keeps its explicit list.
     return {
         key: value
@@ -366,7 +395,7 @@ def _eval_case(case: GoldenCase, tmp: Path) -> tuple[dict[str, float], int]:
 def generate(cases: list[GoldenCase]) -> dict[str, Any]:
     """Run every case and return a golden.json-shaped baseline dict."""
     entries: dict[str, Any] = {}
-    with tempfile.TemporaryDirectory(prefix="gncgold_") as td:
+    with tempfile.TemporaryDirectory(prefix="gncgold_", dir=REPO_ROOT) as td:
         tmp = Path(td)
         for case in cases:
             metrics, schema_version = _eval_case(case, tmp)
@@ -384,7 +413,7 @@ def check(cases: list[GoldenCase], golden: dict[str, Any]) -> list[CaseResult]:
     """Run every case and compare to the stored golden; return per-case results."""
     stored_cases = golden.get("cases", {})
     results: list[CaseResult] = []
-    with tempfile.TemporaryDirectory(prefix="gncgold_") as td:
+    with tempfile.TemporaryDirectory(prefix="gncgold_", dir=REPO_ROOT) as td:
         tmp = Path(td)
         for case in cases:
             metrics, schema_version = _eval_case(case, tmp)

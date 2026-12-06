@@ -258,6 +258,26 @@ Allan-variance pipeline** (`sensors/`) and fed back into the sim — see §5.
 
 ---
 
+### Generic fixed-wing 6DOF entity fields
+
+The optional top-level `fidelity_tier` is `fast` or `hifi` (`fast` default). It selects the registry tier
+for heterogeneous entity models. `fixed_wing_6dof` is an additive native-only hi-fi entity model
+under schema v2. Its optional initial configuration fields are `archetype`, `min_speed_mps`,
+`max_speed_mps`, `angle_of_attack_rad`, `mass_kg`, `ixx_kgm2`, `iyy_kgm2`, `izz_kgm2`, `ixy_kgm2`,
+`ixz_kgm2`, `iyz_kgm2`, `ref_area_m2`, `ref_length_m`, `cd0`, `cl_alpha_1rad`, `cm_alpha_1rad`,
+`cm_q_1rad`, `cl_p_1rad`, `thrust_n`, `roll_deflection_rad`, `pitch_deflection_rad`,
+`yaw_deflection_rad`, `actuator_time_constant_s`, `actuator_deflection_limit_rad`,
+`actuator_rate_limit_radps`, and `control_effectiveness_nm_per_rad`.
+
+`angle_of_attack_rad` is the nose-above-velocity attitude offset; flight-path direction is derived
+from `velocity_mps`. Each deflection field initializes both realized and commanded actuator state.
+Subsequent model clients may alter the corresponding runtime command, and the first-order actuator
+applies rate and travel limits without a separate flight-control law. Finiteness, positive geometry,
+a positive-definite inertia tensor, stable negative moment derivatives, and the documented low-AoA
+envelope are validated. Omission (or the `-1` numeric sentinel on overridable archetype parameters)
+selects `generic_transport`/`generic_trainer` defaults. No new telemetry channel names are
+introduced; the public state remains position and velocity.
+
 ## 2. Output — result JSON (WASM, for the web app)
 
 `toJsonString(SimResult)` returns **columnar** data (arrays per channel — Plotly-friendly):

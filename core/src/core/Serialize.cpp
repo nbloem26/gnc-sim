@@ -246,7 +246,7 @@ std::string toManifestJson(const SimResult& r, const std::string& config_echo) {
     }
     out["events"] = events;
   }
-  out["num_frames"] = r.frames.size();
+  out["num_frames"] = r.schema_version == 2 ? r.timestamps_s.size() : r.frames.size();
   if (!config_echo.empty()) {
     try {
       out["config"] = json::parse(config_echo);

@@ -1,0 +1,30 @@
+{
+  "schema_version": 2,
+  "scenario_id": "aircraft_6dof",
+  "frame": "enu-wgs84",
+  "fidelity_tier": "hifi",
+  "origin": { "lat0_deg": 28.4889, "lon0_deg": -80.5778, "alt0_m": 0.0 },
+  "start_time_s": 0.0,
+  "end_time_s": 20.0,
+  "dt_s": 0.01,
+  "seed": 151,
+  "entities": [
+    {
+      "entity_id": "generic-trainer-1",
+      "kind": "aircraft",
+      "model": "fixed_wing_6dof",
+      "initial": {
+        "archetype": "generic_trainer",
+        "position_m": [0.0, 0.0, 1000.0],
+        "velocity_mps": [70.0, 0.0, 0.0],
+        "heading_rad": 0.0,
+        "flight_path_angle_rad": 0.0,
+        "angle_of_attack_rad": 0.044757505295592255,
+        "thrust_n": 916.035607198177,
+        "pitch_deflection_rad": -0.19747804640433334,
+        "roll_deflection_rad": 0.0,
+        "yaw_deflection_rad": 0.0
+      }
+    }
+  ]
+}

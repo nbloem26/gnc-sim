@@ -26,6 +26,18 @@ struct EntityRuntimeState {
   double desired_speed_mps = -1.0;
   double desired_heading_rad = -1.0;
   double desired_fpa_rad = -1.0;
+
+  // Generic fixed-wing 6DOF state (issue #151).
+  Quaternion attitude;
+  Vector3 angular_velocity_radps;
+  double mass_kg = 1.0;
+  double mach = 0.0;
+  double roll_deflection_rad = 0.0;
+  double pitch_deflection_rad = 0.0;
+  double yaw_deflection_rad = 0.0;
+  double roll_command_rad = 0.0;
+  double pitch_command_rad = 0.0;
+  double yaw_command_rad = 0.0;
 };
 
 struct EntityModelTerminalState {

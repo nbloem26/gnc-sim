@@ -240,6 +240,46 @@ absolute tolerance.
 
 **Evidence:** `tests/fixed_wing_test.cpp` and `configs/entity_lifecycle.json`.
 
+### `fixed_wing_6dof` — Generic rigid-body fixed wing
+
+- **Assumptions.** Full 6DOF translational/rotational rigid-body equations on flat ENU Earth use a
+  USSA76 atmosphere sample and constant gravity. The reusable hi-fi inertia integrator supplies
+  gyroscopic coupling; interceptor force/moment state and presets remain separate. Aerodynamics
+  use constant-`Cd` drag, signed body-axis angle of attack, and lift perpendicular to both relative
+  velocity and the banked body wing axis. Thus aileron-induced bank rotates the lift vector and
+  produces lateral turn acceleration. Pitch/yaw moment components are reused from the hi-fi aero
+  model. Aileron, elevator, and rudder inputs act through a first-order actuator with independent realized state,
+  mechanical travel, and rate limits. No flight-control law is supplied.
+- **Governing equations.** Translational force balance uses `m*d(v)/dt = F_aero + F_thrust +
+  m*g`; rotational motion follows `I*d(omega)/dt = M - omega x (I*omega)`, with attitude advanced
+  by a unit quaternion. First-order actuator states are integrated subject to rate and travel limits.
+- **Archetypes/provenance.** `generic_transport` and `generic_trainer` are conceptual, internally
+  consistent engineering archetypes authored for model V&V, not replicas or certified aircraft
+  data. Values are illustrative SI mass, inertia, geometry, polar, damping, thrust, and actuator
+  parameters and are fully overridable by configuration. Named-aircraft replication requires
+  independently reviewed source data; no public provenance is claimed for these two sets.
+- **Trim/initial state.** `levelTrim` solves vertical force balance (weight = lift + the vertical
+  component of body-axis thrust) and horizontal force balance, then computes the elevator deflection
+  that cancels the static pitching moment. Initial attitude is constructed from velocity heading,
+  flight-path angle, and the explicit `angle_of_attack_rad`; positive AoA means nose above the
+  velocity vector. The reference preset is this 1,000 m level-trim state. Supported initialization
+  is positive altitude, non-vertical velocity, and speed/AoA inside the configured envelope.
+- **Validity envelope:** Subsonic/low-angle operation (`|alpha| <= 0.30 rad`) and positive altitude.
+  **Unsupported:** stall, compressibility, induced-drag polar, fuel burn, landing gear, high-lift
+  devices, atmospheric wind, and engine dynamics/failure. Lift depends on banked alpha geometry but
+  there is no sideslip-force or lateral-directional stability model beyond generic yaw damping/moment
+  input. Ground altitude terminates as `ground_impact`.
+- **Independent benchmark and tolerance:** `tests/aircraft_6dof_test.cpp` checks analytic level trim,
+  maneuver response, actuator rate/travel limits, quaternion norm, deterministic integration,
+  archetypes, and invalid inertia/configuration, plus an analytic one-axis torque/maneuver response;
+  its numeric comparisons use explicit tolerances in the benchmark.
+- **References.** Standard six-degree-of-freedom rigid-body equations and the conceptual archetype
+  definitions in `configs/aircraft_6dof.json`; no named-aircraft source is claimed.
+- **Evidence:** `tests/aircraft_6dof_test.cpp` and `configs/aircraft_6dof.json`, the native hi-fi
+  golden reference.
+
+## Heterogeneous entity lifecycle
+
 ### `stationary_test` — Stationary lifecycle adapter
 
 **Assumptions.** The adapter is a deterministic registry/lifecycle test double, not a vehicle model.

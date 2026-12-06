@@ -619,7 +619,7 @@ SimResult runSimulation(const SimConfig& cfg) {
         {0, cfg.start_time_s, 0, "scenario_start", "", "", "shared simulation started"});
     for (std::size_t entity_index = 0; entity_index < cfg.entities.size(); ++entity_index) {
       const auto& c_e = cfg.entities[entity_index];
-      auto model = registry.create(c_e, cfg.frame, "fast");
+      auto model = registry.create(c_e, cfg.frame, cfg.fidelity_tier);
       EntityResult e;
       e.entity_id = c_e.entity_id;
       e.kind = c_e.kind;
