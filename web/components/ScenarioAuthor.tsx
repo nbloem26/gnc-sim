@@ -23,13 +23,20 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import 'cesium/Build/Cesium/Widgets/widgets.css';
-import type { SimConfig, ScenarioPreset } from '@/lib/types';
+import type { EntityConfig, EntitySimConfig, LegacySimConfig, SimConfig, ScenarioPreset } from '@/lib/types';
 import { loadPresetManifest, loadPresetConfig } from '@/lib/presets';
 import { enuToLatLonAlt } from '@/lib/enuToGeodetic';
 import {
   buildAuthoredConfig,
   authoredFromConfig,
   geodeticToEnu,
+  buildMixedDomainPreset,
+  importScenarioJson,
+  exportScenarioJson,
+  ENTITY_MODEL_OPTIONS,
+  FIXED_WING_ARCHETYPES,
+  createDefaultEntity,
+  type DomainArchetype,
   type AuthoredScenario,
   type GeodeticPoint,
 } from '@/lib/scenarioAuthor';
@@ -46,7 +53,7 @@ export interface ScenarioAuthorProps {
   running: boolean;
 }
 
-type PlaceMode = 'launch' | 'threat' | 'sensor';
+type PlaceMode = 'launch' | 'threat' | 'sensor' | 'entity';
 
 const THREAT_MANEUVERS = ['constant', 'weave', 'barrel', 'jink'];
 
@@ -83,8 +90,11 @@ export default function ScenarioAuthor({ onRun, running }: ScenarioAuthorProps) 
   // Preset base whose non-authored blocks pass through into the generated config.
   const [presets, setPresets] = useState<ScenarioPreset[]>([]);
   const [presetFile, setPresetFile] = useState('');
-  const [baseConfig, setBaseConfig] = useState<SimConfig | null>(null);
+  const [baseConfig, setBaseConfig] = useState<LegacySimConfig | null>(null);
+  const [mixedConfig, setMixedConfig] = useState<EntitySimConfig | null>(null);
+  const [selectedEntityId, setSelectedEntityId] = useState('');
   const [json, setJson] = useState<string>('');
+  const [validationError, setValidationError] = useState<string>('');
   const [copied, setCopied] = useState(false);
 
   // Keep a ref to the latest scenario so Cesium click handlers (registered once)
@@ -93,6 +103,10 @@ export default function ScenarioAuthor({ onRun, running }: ScenarioAuthorProps) 
   scenarioRef.current = scenario;
   const placeModeRef = useRef(placeMode);
   placeModeRef.current = placeMode;
+  const mixedConfigRef = useRef(mixedConfig);
+  mixedConfigRef.current = mixedConfig;
+  const selectedEntityIdRef = useRef(selectedEntityId);
+  selectedEntityIdRef.current = selectedEntityId;
 
   // Load presets for the "start from a preset" round-trip.
   useEffect(() => {
@@ -116,6 +130,38 @@ export default function ScenarioAuthor({ onRun, running }: ScenarioAuthorProps) 
     if (!Cesium || !v) return;
     const { Cartesian3, Color } = Cesium;
     v.entities.removeAll();
+    const mixed = mixedConfigRef.current;
+    if (mixed?.schema_version === 2 && mixed.entities) {
+      const origin = mixed.origin;
+      mixed.entities.forEach((entity) => {
+        const [east, north, up] = entity.initial.position_m;
+        const point = enuToLatLonAlt(
+          east, north, up,
+          origin.lat0_deg, origin.lon0_deg, origin.alt0_m,
+        );
+        v.entities.add({
+          name: entity.entity_id,
+          position: Cartesian3.fromDegrees(point.lon_deg, point.lat_deg, point.alt_m),
+          point: {
+            pixelSize: selectedEntityIdRef.current === entity.entity_id ? 15 : 11,
+            color: Color.fromCssColorString(
+              selectedEntityIdRef.current === entity.entity_id ? '#f6ad55' : '#4fd1c5',
+            ),
+            outlineColor: Color.BLACK,
+            outlineWidth: 2,
+          },
+          label: {
+            text: entity.entity_id,
+            font: '12px sans-serif',
+            fillColor: Color.WHITE,
+            showBackground: true,
+            backgroundColor: Color.fromCssColorString('#0f141bcc'),
+            pixelOffset: new Cartesian3(0, -22, 0),
+          },
+        });
+      });
+      return;
+    }
     const s = scenarioRef.current;
 
     // Launch site (origin).
@@ -267,6 +313,32 @@ export default function ScenarioAuthor({ onRun, running }: ScenarioAuthorProps) 
             const lat_deg = Cesium.Math.toDegrees(carto.latitude);
             const lon_deg = Cesium.Math.toDegrees(carto.longitude);
             const mode = placeModeRef.current;
+            const mixed = mixedConfigRef.current;
+            if (mode === 'entity' && mixed?.schema_version === 2 && mixed.origin) {
+              const position = geodeticToEnu(
+                { lat_deg, lon_deg, alt_m: 0 },
+                mixed.origin,
+              );
+              const entityId = selectedEntityIdRef.current;
+              setMixedConfig((previous) => previous ? {
+                ...previous,
+                entities: previous.entities?.map((entity) =>
+                  entity.entity_id === entityId
+                    ? {
+                        ...entity,
+                        initial: {
+                          ...entity.initial,
+                          position_m: [position[0], position[1], entity.initial.position_m[2]],
+                        },
+                      }
+                    : entity,
+                ),
+              } : previous);
+              setJson('');
+              return;
+            }
+            setJson('');
+            setValidationError('');
             setScenario((prev) => {
               if (mode === 'launch') {
                 return {
@@ -324,13 +396,15 @@ export default function ScenarioAuthor({ onRun, running }: ScenarioAuthorProps) 
   // Redraw whenever the scenario changes (and the viewer exists).
   useEffect(() => {
     if (ready) redrawRef.current?.();
-  }, [scenario, ready]);
+  }, [scenario, mixedConfig, selectedEntityId, ready]);
 
   // ---- Inline numeric editing ------------------------------------------------
   function setNum(key: keyof AuthoredScenario, raw: string) {
     const val = Number(raw);
     if (!Number.isFinite(val)) return;
     setScenario((prev) => ({ ...prev, [key]: val }));
+    setJson('');
+    setValidationError('');
   }
   function setPointAlt(which: 'launch' | 'threat' | 'sensor', raw: string) {
     const val = Number(raw);
@@ -340,6 +414,8 @@ export default function ScenarioAuthor({ onRun, running }: ScenarioAuthorProps) 
       if (!pt) return prev;
       return { ...prev, [which]: { ...pt, alt_m: val } };
     });
+    setJson('');
+    setValidationError('');
   }
 
   // ---- Preset round-trip -----------------------------------------------------
@@ -347,11 +423,35 @@ export default function ScenarioAuthor({ onRun, running }: ScenarioAuthorProps) 
     setPresetFile(file);
     if (!file) {
       setBaseConfig(null);
+      setMixedConfig(null);
+      setValidationError('');
       setScenario(DEFAULT_SCENARIO);
+      setSelectedEntityId('');
+      setPlaceMode('launch');
       return;
     }
     try {
       const cfg = await loadPresetConfig(file);
+      setValidationError('');
+      if (cfg.schema_version === 2) {
+        setMixedConfig(cfg);
+        setSelectedEntityId(cfg.entities?.[0]?.entity_id ?? '');
+        setPlaceMode('entity');
+        setBaseConfig(null);
+        setJson(JSON.stringify(cfg, null, 2));
+        if (cesiumRef.current && viewerRef.current) {
+          viewerRef.current.camera.flyTo({
+            destination: cesiumRef.current.Cartesian3.fromDegrees(
+              cfg.origin.lon0_deg, cfg.origin.lat0_deg, 120000,
+            ),
+            duration: 0.6,
+          });
+        }
+        return;
+      }
+      setMixedConfig(null);
+      setSelectedEntityId('');
+      setPlaceMode('threat');
       setBaseConfig(cfg);
       const authored = authoredFromConfig(cfg);
       // Re-project the preset's ENU target.pos0 to a geodetic threat point so it
@@ -391,18 +491,52 @@ export default function ScenarioAuthor({ onRun, running }: ScenarioAuthorProps) 
 
   // ---- Generate / run / export ----------------------------------------------
   function generate(): SimConfig {
-    return buildAuthoredConfig(scenario, baseConfig);
+    return mixedConfig ?? buildAuthoredConfig(scenario, baseConfig);
   }
   function handleGenerate() {
-    setJson(JSON.stringify(generate(), null, 2));
-    setCopied(false);
+    try {
+      const text = exportScenarioJson(generate());
+      setJson(text);
+      setValidationError('');
+      setCopied(false);
+    } catch (e) {
+      setValidationError(e instanceof Error ? e.message : String(e));
+    }
   }
   function handleRun() {
-    onRun(generate());
+    try {
+      const config = generate();
+      exportScenarioJson(config);
+      setValidationError('');
+      onRun(config);
+    } catch (e) {
+      setValidationError(e instanceof Error ? e.message : String(e));
+    }
+  }
+  function handleImportedJson(text: string) {
+    try {
+      const imported = importScenarioJson(text);
+      if (imported.schema_version === 2) {
+        setMixedConfig(imported);
+        setSelectedEntityId(imported.entities?.[0]?.entity_id ?? '');
+        setPlaceMode('entity');
+        setBaseConfig(null);
+      } else {
+        setMixedConfig(null);
+        setBaseConfig(imported);
+        setScenario(authoredFromConfig(imported));
+        setPlaceMode('threat');
+      }
+      setJson(exportScenarioJson(imported));
+      setValidationError('');
+    } catch (e) {
+      setValidationError(e instanceof Error ? e.message : String(e));
+    }
   }
   async function handleCopy() {
-    const text = json || JSON.stringify(generate(), null, 2);
     try {
+      const text = exportScenarioJson(generate());
+      setJson(text);
       await navigator.clipboard.writeText(text);
       setCopied(true);
       setTimeout(() => setCopied(false), 1500);
@@ -410,7 +544,64 @@ export default function ScenarioAuthor({ onRun, running }: ScenarioAuthorProps) 
       /* clipboard blocked: the JSON is still visible in the textarea */
     }
   }
+  function updateMixedConfig(updater: (config: EntitySimConfig) => EntitySimConfig) {
+    setMixedConfig((previous) => previous ? updater(previous) : previous);
+    setJson('');
+    setValidationError('');
+  }
+
+  function updateEntity(entityId: string, updater: (entity: EntityConfig) => EntityConfig) {
+    updateMixedConfig((config) => ({
+      ...config,
+      entities: config.entities.map((entity) =>
+        entity.entity_id === entityId ? updater(entity) : entity,
+      ),
+    }));
+  }
+
+  function addEntity(domain: DomainArchetype) {
+    const entity = createDefaultEntity(domain, (mixedConfig?.entities?.length ?? 0) + 1);
+    let suffix = 1;
+    const ids = new Set(mixedConfig?.entities?.map((item) => item.entity_id));
+    while (ids.has(entity.entity_id)) {
+      suffix += 1;
+      entity.entity_id = `${domain}-${suffix}`;
+    }
+    updateMixedConfig((config) => ({ ...config, entities: [...(config.entities ?? []), entity] }));
+    setSelectedEntityId(entity.entity_id);
+  }
+
+  function removeEntity(entityId: string) {
+    updateMixedConfig((config) => ({
+      ...config,
+      entities: config.entities?.filter((entity) => entity.entity_id !== entityId),
+    }));
+    if (selectedEntityId === entityId) {
+      setSelectedEntityId(mixedConfig?.entities?.find((entity) => entity.entity_id !== entityId)?.entity_id ?? '');
+    }
+  }
+
+  function handleDownload() {
+    try {
+      const text = exportScenarioJson(generate());
+      const blob = new Blob([text], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const anchor = document.createElement('a');
+      anchor.href = url;
+      const config = generate();
+      anchor.download = `${config.schema_version === 2 ? config.scenario_id : config.scenario}.json`;
+      anchor.click();
+      URL.revokeObjectURL(url);
+      setJson(text);
+      setValidationError('');
+    } catch (error) {
+      setValidationError(error instanceof Error ? error.message : String(error));
+    }
+  }
+
   function toggleSensor() {
+    setJson('');
+    setValidationError('');
     setScenario((prev) =>
       prev.sensor
         ? { ...prev, sensor: undefined }
@@ -453,24 +644,37 @@ export default function ScenarioAuthor({ onRun, running }: ScenarioAuthorProps) 
           marginBottom: 8,
         }}
       >
-        <div className="seg" role="tablist" aria-label="Placement mode">
-          {(['launch', 'threat', 'sensor'] as PlaceMode[]).map((m) => (
-            <button
-              key={m}
-              type="button"
-              role="tab"
-              aria-selected={placeMode === m}
-              className={placeMode === m ? 'segActive' : ''}
-              onClick={() => setPlaceMode(m)}
+        {mixedConfig ? (
+          <label className="field" style={{ margin: 0 }}>
+            <span>Place entity on globe</span>
+            <select
+              value={selectedEntityId}
+              onChange={(event) => {
+                setSelectedEntityId(event.target.value);
+                setPlaceMode('entity');
+              }}
             >
-              {m === 'launch'
-                ? 'Place launch'
-                : m === 'threat'
-                  ? 'Place threat'
-                  : 'Place sensor'}
-            </button>
-          ))}
-        </div>
+              {(mixedConfig.entities ?? []).map((entity) => (
+                <option key={entity.entity_id} value={entity.entity_id}>{entity.entity_id}</option>
+              ))}
+            </select>
+          </label>
+        ) : (
+          <div className="seg" role="tablist" aria-label="Placement mode">
+            {(['launch', 'threat', 'sensor'] as PlaceMode[]).map((mode) => (
+              <button
+                key={mode}
+                type="button"
+                role="tab"
+                aria-selected={placeMode === mode}
+                className={placeMode === mode ? 'segActive' : ''}
+                onClick={() => setPlaceMode(mode)}
+              >
+                {`Place ${mode}`}
+              </button>
+            ))}
+          </div>
+        )}
         {presets.length > 0 ? (
           <label className="field" style={{ margin: 0 }}>
             <span>Start from preset</span>
@@ -488,15 +692,32 @@ export default function ScenarioAuthor({ onRun, running }: ScenarioAuthorProps) 
             </select>
           </label>
         ) : null}
-        <button type="button" onClick={toggleSensor}>
-          {scenario.sensor ? 'Remove sensor' : 'Add sensor'}
+        {!mixedConfig ? (
+          <button type="button" onClick={toggleSensor}>
+            {scenario.sensor ? 'Remove sensor' : 'Add sensor'}
+          </button>
+        ) : null}
+        <button
+          type="button"
+          onClick={() => {
+            const preset = buildMixedDomainPreset();
+            setMixedConfig(preset);
+            setSelectedEntityId(preset.entities?.[0]?.entity_id ?? '');
+            setPlaceMode('entity');
+            setBaseConfig(null);
+            setJson(exportScenarioJson(preset));
+            setValidationError('');
+          }}
+          disabled={running}
+        >
+          Mixed aircraft / car / boat
         </button>
       </div>
 
       <div
         ref={containerRef}
+        className="author-globe"
         style={{
-          height: 480,
           borderRadius: 8,
           overflow: 'hidden',
           border: '1px solid #1f2a36',
@@ -504,6 +725,18 @@ export default function ScenarioAuthor({ onRun, running }: ScenarioAuthorProps) 
         }}
       />
 
+      {mixedConfig ? (
+        <MixedScenarioEditor
+          config={mixedConfig}
+          selectedEntityId={selectedEntityId}
+          onSelect={setSelectedEntityId}
+          onConfigChange={updateMixedConfig}
+          onEntityChange={updateEntity}
+          onAdd={addEntity}
+          onRemove={removeEntity}
+          disabled={running}
+        />
+      ) : (
       <div
         style={{
           display: 'grid',
@@ -574,9 +807,11 @@ export default function ScenarioAuthor({ onRun, running }: ScenarioAuthorProps) 
             <span>Maneuver</span>
             <select
               value={scenario.threat_maneuver}
-              onChange={(e) =>
-                setScenario((p) => ({ ...p, threat_maneuver: e.target.value }))
-              }
+              onChange={(e) => {
+                setScenario((p) => ({ ...p, threat_maneuver: e.target.value }));
+                setJson('');
+                setValidationError('');
+              }}
             >
               {THREAT_MANEUVERS.map((m) => (
                 <option key={m} value={m}>
@@ -614,6 +849,13 @@ export default function ScenarioAuthor({ onRun, running }: ScenarioAuthorProps) 
           </fieldset>
         ) : null}
       </div>
+      )}
+
+      {validationError ? (
+        <div role="alert" style={{ border: '1px solid var(--err)', color: 'var(--err)', borderRadius: 8, padding: 10, marginTop: 10 }}>
+          <strong>Invalid scenario:</strong> {validationError}
+        </div>
+      ) : null}
 
       <div className="actions" style={{ marginTop: 12 }}>
         <button
@@ -630,7 +872,23 @@ export default function ScenarioAuthor({ onRun, running }: ScenarioAuthorProps) 
         <button type="button" onClick={handleCopy} disabled={running}>
           {copied ? 'Copied!' : 'Copy JSON'}
         </button>
+        <button type="button" onClick={handleDownload} disabled={running}>
+          Download JSON
+        </button>
       </div>
+
+      <label className="field" style={{ marginTop: 10 }}>
+        <span>Import versioned scenario JSON</span>
+        <input
+          type="file"
+          accept="application/json,.json"
+          onChange={async (e) => {
+            const file = e.target.files?.[0];
+            if (file) handleImportedJson(await file.text());
+          }}
+          disabled={running}
+        />
+      </label>
 
       {json ? (
         <textarea
@@ -652,6 +910,202 @@ export default function ScenarioAuthor({ onRun, running }: ScenarioAuthorProps) 
         />
       ) : null}
     </div>
+  );
+}
+
+interface MixedScenarioEditorProps {
+  config: EntitySimConfig;
+  selectedEntityId: string;
+  onSelect: (entityId: string) => void;
+  onConfigChange: (updater: (config: EntitySimConfig) => EntitySimConfig) => void;
+  onEntityChange: (entityId: string, updater: (entity: EntityConfig) => EntityConfig) => void;
+  onAdd: (domain: DomainArchetype) => void;
+  onRemove: (entityId: string) => void;
+  disabled: boolean;
+}
+
+function MixedScenarioEditor({
+  config,
+  selectedEntityId,
+  onSelect,
+  onConfigChange,
+  onEntityChange,
+  onAdd,
+  onRemove,
+  disabled,
+}: MixedScenarioEditorProps) {
+  const entities = config.entities ?? [];
+  const selected = entities.find((entity) => entity.entity_id === selectedEntityId) ?? entities[0];
+
+  function setConfigNumber(key: 'start_time_s' | 'end_time_s' | 'dt_s', raw: string) {
+    const value = Number(raw);
+    if (!Number.isFinite(value)) return;
+    onConfigChange((previous) => ({ ...previous, [key]: value }));
+  }
+
+  function setOriginNumber(key: 'lat0_deg' | 'lon0_deg' | 'alt0_m', raw: string) {
+    const value = Number(raw);
+    if (!Number.isFinite(value)) return;
+    onConfigChange((previous) => ({ ...previous, origin: { ...previous.origin, [key]: value } }));
+  }
+
+  function setVector(entity: EntityConfig, key: 'position_m' | 'velocity_mps', axis: number, raw: string) {
+    const value = Number(raw);
+    if (!Number.isFinite(value)) return;
+    onEntityChange(entity.entity_id, (previous) => {
+      const vector = [...previous.initial[key]] as [number, number, number];
+      vector[axis] = value;
+      return { ...previous, initial: { ...previous.initial, [key]: vector } };
+    });
+  }
+
+  function setInitialNumber(entity: EntityConfig, key: keyof EntityConfig['initial'], raw: string) {
+    const value = Number(raw);
+    if (!Number.isFinite(value)) return;
+    onEntityChange(entity.entity_id, (previous) => ({
+      ...previous,
+      initial: { ...previous.initial, [key]: value },
+    }));
+  }
+
+  function changeDomain(entity: EntityConfig, domain: DomainArchetype) {
+    const replacement = createDefaultEntity(domain);
+    onEntityChange(entity.entity_id, () => ({
+      ...replacement,
+      entity_id: entity.entity_id,
+      initial: {
+        ...replacement.initial,
+        position_m: entity.initial.position_m,
+        velocity_mps: entity.initial.velocity_mps,
+      },
+    }));
+  }
+
+  const domain = (entity: EntityConfig): DomainArchetype =>
+    entity.kind === 'aircraft' ? 'fixed_wing' : entity.kind === 'ground_vehicle' ? 'ground_vehicle' : 'surface_vessel';
+
+  return (
+    <section style={{ marginTop: 12 }}>
+      <div className="row" style={{ flexWrap: 'wrap', gap: 8, alignItems: 'end' }}>
+        <label className="field">
+          <span>Scenario ID</span>
+          <input
+            value={config.scenario_id ?? ''}
+            disabled={disabled}
+            onChange={(event) => onConfigChange((previous) => ({ ...previous, scenario_id: event.target.value }))}
+          />
+        </label>
+        <Num label="Seed" value={config.seed} onChange={(raw) => {
+          const value = Number(raw);
+          if (Number.isInteger(value) && value >= 0) onConfigChange((previous) => ({ ...previous, seed: value }));
+        }} />
+        <Num label="Start" unit="s" value={config.start_time_s ?? 0} onChange={(raw) => setConfigNumber('start_time_s', raw)} />
+        <Num label="End" unit="s" value={config.end_time_s ?? 0} onChange={(raw) => setConfigNumber('end_time_s', raw)} />
+        <Num label="Step" unit="s" value={config.dt_s ?? 0} onChange={(raw) => setConfigNumber('dt_s', raw)} />
+      </div>
+      <p className="muted">Shared frame: <strong>ENU / WGS-84</strong>. Shared settings apply to every entity.</p>
+      <div className="row" style={{ flexWrap: 'wrap', gap: 8 }}>
+        <Num label="Origin latitude" unit="deg" value={config.origin.lat0_deg} onChange={(raw) => setOriginNumber('lat0_deg', raw)} />
+        <Num label="Origin longitude" unit="deg" value={config.origin.lon0_deg} onChange={(raw) => setOriginNumber('lon0_deg', raw)} />
+        <Num label="Origin altitude" unit="m" value={config.origin.alt0_m} onChange={(raw) => setOriginNumber('alt0_m', raw)} />
+      </div>
+
+      <div className="actions" style={{ marginTop: 10 }}>
+        <button type="button" disabled={disabled} onClick={() => onAdd('fixed_wing')}>Add aircraft</button>
+        <button type="button" disabled={disabled} onClick={() => onAdd('ground_vehicle')}>Add car</button>
+        <button type="button" disabled={disabled} onClick={() => onAdd('surface_vessel')}>Add boat</button>
+        <span className="muted">Rotorcraft and spacecraft are unavailable in this fast-tier web mode.</span>
+      </div>
+
+      {entities.length ? (
+        <div style={{ display: 'grid', gridTemplateColumns: 'minmax(180px, 0.65fr) minmax(260px, 1.35fr)', gap: 12, marginTop: 12 }} className="entity-editor">
+          <div className="panel" style={{ margin: 0, padding: 10 }}>
+            <strong>Entities</strong>
+            {entities.map((entity) => (
+              <button
+                key={entity.entity_id}
+                type="button"
+                className={selected?.entity_id === entity.entity_id ? 'segActive' : ''}
+                style={{ display: 'block', width: '100%', textAlign: 'left', marginTop: 6 }}
+                onClick={() => onSelect(entity.entity_id)}
+              >
+                {entity.entity_id || '(missing ID)'} · {ENTITY_MODEL_OPTIONS[domain(entity)].label}
+              </button>
+            ))}
+          </div>
+          {selected ? (
+            <fieldset style={{ margin: 0 }}>
+              <legend>Edit {selected.entity_id}</legend>
+              <div className="row" style={{ flexWrap: 'wrap', gap: 8 }}>
+                <label className="field">
+                  <span>Stable entity ID</span>
+                  <input
+                    value={selected.entity_id}
+                    disabled={disabled}
+                    onChange={(event) => {
+                      const oldId = selected.entity_id;
+                      onEntityChange(oldId, (entity) => ({ ...entity, entity_id: event.target.value }));
+                      onSelect(event.target.value);
+                    }}
+                  />
+                </label>
+                <label className="field">
+                  <span>Generic archetype</span>
+                  <select value={domain(selected)} disabled={disabled} onChange={(event) => changeDomain(selected, event.target.value as DomainArchetype)}>
+                    {(Object.entries(ENTITY_MODEL_OPTIONS) as [DomainArchetype, (typeof ENTITY_MODEL_OPTIONS)[DomainArchetype]][]).map(([key, option]) => (
+                      <option key={key} value={key}>{option.label}</option>
+                    ))}
+                  </select>
+                </label>
+                <label className="field">
+                  <span>Fast-tier model</span>
+                  <input readOnly value={selected.model} title="Fast-tier registry model; unavailable models are never substituted." />
+                </label>
+              </div>
+              <div className="row" style={{ flexWrap: 'wrap', gap: 8 }}>
+                {(['position_m', 'velocity_mps'] as const).map((key) => (
+                  <fieldset key={key} style={{ flex: '1 1 260px', marginTop: 8 }}>
+                    <legend>{key}</legend>
+                    {['east', 'north', 'up'].map((axisLabel, axis) => (
+                      <Num key={axisLabel} label={axisLabel} unit={key === 'position_m' ? 'm' : 'm/s'} value={selected.initial[key][axis]} onChange={(raw) => setVector(selected, key, axis, raw)} />
+                    ))}
+                  </fieldset>
+                ))}
+              </div>
+              {selected.kind === 'aircraft' ? (
+                <div className="row" style={{ flexWrap: 'wrap', gap: 8 }}>
+                  <label className="field"><span>Fixed-wing archetype</span>
+                    <select value={selected.initial.archetype} disabled={disabled} onChange={(event) => onEntityChange(selected.entity_id, (entity) => ({ ...entity, initial: { ...entity.initial, archetype: event.target.value } }))}>
+                      {FIXED_WING_ARCHETYPES.map((value) => <option key={value} value={value}>{value}</option>)}
+                    </select>
+                  </label>
+                  <Num label="Desired speed" unit="m/s" value={selected.initial.desired_speed_mps ?? 0} onChange={(raw) => setInitialNumber(selected, 'desired_speed_mps', raw)} />
+                  <Num label="Desired heading" unit="rad" value={selected.initial.desired_heading_rad ?? 0} onChange={(raw) => setInitialNumber(selected, 'desired_heading_rad', raw)} />
+                  <Num label="Desired flight angle" unit="rad" value={selected.initial.desired_fpa_rad ?? 0} onChange={(raw) => setInitialNumber(selected, 'desired_fpa_rad', raw)} />
+                </div>
+              ) : null}
+              {selected.kind === 'ground_vehicle' ? (
+                <div className="row" style={{ flexWrap: 'wrap', gap: 8 }}>
+                  <Num label="Wheelbase" unit="m" value={selected.initial.wheelbase_m ?? 0} onChange={(raw) => setInitialNumber(selected, 'wheelbase_m', raw)} />
+                  <Num label="Max steering" unit="rad" value={selected.initial.max_steering_rad ?? 0} onChange={(raw) => setInitialNumber(selected, 'max_steering_rad', raw)} />
+                  <Num label="Max speed" unit="m/s" value={selected.initial.max_speed_mps ?? 0} onChange={(raw) => setInitialNumber(selected, 'max_speed_mps', raw)} />
+                  <Num label="Max acceleration" unit="m/s²" value={selected.initial.max_accel_mps2 ?? 0} onChange={(raw) => setInitialNumber(selected, 'max_accel_mps2', raw)} />
+                </div>
+              ) : null}
+              {selected.kind === 'surface_vessel' ? (
+                <div className="row" style={{ flexWrap: 'wrap', gap: 8 }}>
+                  <Num label="Desired speed" unit="m/s" value={selected.initial.desired_speed_mps ?? 0} onChange={(raw) => setInitialNumber(selected, 'desired_speed_mps', raw)} />
+                  <Num label="Desired heading" unit="rad" value={selected.initial.desired_heading_rad ?? 0} onChange={(raw) => setInitialNumber(selected, 'desired_heading_rad', raw)} />
+                  <Num label="Max speed" unit="m/s" value={selected.initial.max_speed_mps ?? 0} onChange={(raw) => setInitialNumber(selected, 'max_speed_mps', raw)} />
+                  <Num label="Max turn rate" unit="rad/s" value={selected.initial.max_turn_radps ?? 0} onChange={(raw) => setInitialNumber(selected, 'max_turn_radps', raw)} />
+                </div>
+              ) : null}
+              <button type="button" disabled={disabled} onClick={() => onRemove(selected.entity_id)}>Remove entity</button>
+            </fieldset>
+          ) : null}
+        </div>
+      ) : <p className="muted">Add at least one entity before running.</p>}
+    </section>
   );
 }
 

@@ -64,6 +64,7 @@
     }
   },
   "fast_tier_configs": [
+    "mixed_domain",
     "entity_lifecycle",
     "homing_3dof",
     "homing_6dof",
@@ -87,6 +88,7 @@
     "track_phenomenology"
   ],
   "config_models": {
+    "mixed_domain": ["fixed_wing_3dof", "kinematic_bicycle", "surface_vessel_kinematic"],
     "entity_lifecycle": ["fixed_wing_3dof", "kinematic_bicycle", "surface_vessel_kinematic", "stationary_test", "constant_velocity_test"],
     "homing_3dof": ["pronav", "alpha_beta", "3dof", "flat", "constant"],
     "homing_6dof": ["pronav", "alpha_beta", "6dof", "flat", "constant"],

@@ -1,6 +1,14 @@
 {
   "presets": [
     {
+      "id": "mixed_domain",
+      "file": "mixed_domain.json",
+      "label": "Mixed — aircraft, car & boat",
+      "description": "Fast-tier heterogeneous schema-v2 scenario with fixed-wing, kinematic bicycle, and surface-vessel entities.",
+      "schema_version": 2,
+      "surface": "author"
+    },
+    {
       "id": "homing_3dof",
       "file": "homing_3dof.json",
       "label": "Homing — 3DOF ProNav",

@@ -31,7 +31,7 @@
  * assumed measurement noise R (and process noise Q) directly.
  *
  * --- IMM mode probabilities -------------------------------------------------
- * The data contract's SimResult.series does NOT emit an IMM mode-probability
+ * The data contract's LegacySimResult.series does NOT emit an IMM mode-probability
  * channel (no `mode_prob*` key in core/src/core/Serialize.cpp), so the
  * mode-probability-vs-time plot cannot be drawn; the studio renders a note
  * instead. IMM is still fully exercised (filter='imm' runs the real Imm core
@@ -39,8 +39,8 @@
  */
 
 import type { StudioDef, ParamValues, PlotSpec } from '../types';
-import type { SimConfig, SimResult } from '@/lib/types';
-import { loadPresetConfig } from '@/lib/presets';
+import type { LegacySimConfig, LegacySimResult } from '@/lib/types';
+import { loadLegacyPresetConfig } from '@/lib/presets';
 import { runSim, isMockMode, isResolved } from '@/lib/wasmRunner';
 
 // ----------------------------------------------------------------------------
@@ -102,7 +102,7 @@ function linspace(a: number, b: number, n: number): number[] {
 }
 
 /** RMS of the fused/estimated target-track position error vs truth [m]. */
-function trackRmsError_m(s: SimResult['series']): number {
+function trackRmsError_m(s: LegacySimResult['series']): number {
   // Prefer the nav state estimate (nav_x/y/z) vs the true target. nav_* is the
   // navigator's relative-state→target estimate and is always populated.
   const nx = s.nav_x;
@@ -126,7 +126,7 @@ function trackRmsError_m(s: SimResult['series']): number {
 }
 
 /** Pull a clean, finite, non-trivial NIS series (the EKF emits 0 on skipped updates). */
-function nisSeries(r: SimResult): { t_s: number[]; nis: number[] } {
+function nisSeries(r: LegacySimResult): { t_s: number[]; nis: number[] } {
   const s = r.series;
   const raw = s.nav_nis;
   if (!Array.isArray(raw)) return { t_s: [], nis: [] };
@@ -158,10 +158,10 @@ interface FilterParams {
 }
 
 /** Apply the studio params onto a fresh copy of the base preset config. */
-function buildConfig(base: SimConfig, p: FilterParams): SimConfig {
+function buildConfig(base: LegacySimConfig, p: FilterParams): LegacySimConfig {
   // Deep-ish clone the blocks we mutate (the rest can share references; runSim
   // serializes the whole thing).
-  const cfg: SimConfig = {
+  const cfg: LegacySimConfig = {
     ...base,
     sensors: {
       ...base.sensors,
@@ -402,7 +402,7 @@ function modeProbNote(): PlotSpec {
       annotations: [
         {
           text:
-            'The data contract (SimResult.series) does not emit an IMM<br>' +
+            'The data contract (LegacySimResult.series) does not emit an IMM<br>' +
             'mode-probability channel, so mode-probability-vs-time cannot be<br>' +
             'plotted. IMM still runs the real core filter and reports nav_nis,<br>' +
             'so the consistency and RMS plots above are valid for it.',
@@ -437,9 +437,9 @@ const SWEEP_FILTERS = [
   { filter: 'imm', label: 'IMM' },
 ];
 
-let basePromise: Promise<SimConfig> | null = null;
-function getBase(): Promise<SimConfig> {
-  if (!basePromise) basePromise = loadPresetConfig(BASE_PRESET_FILE);
+let basePromise: Promise<LegacySimConfig> | null = null;
+function getBase(): Promise<LegacySimConfig> {
+  if (!basePromise) basePromise = loadLegacyPresetConfig(BASE_PRESET_FILE);
   return basePromise;
 }
 

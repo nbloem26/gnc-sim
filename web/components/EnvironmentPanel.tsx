@@ -7,10 +7,10 @@
 
 import { useMemo } from 'react';
 import type { Data } from 'plotly.js-dist-min';
-import type { SimResult } from '@/lib/types';
+import type { LegacySimResult } from '@/lib/types';
 import Plot from './Plot';
 
-export default function EnvironmentPanel({ result }: { result: SimResult }) {
+export default function EnvironmentPanel({ result }: { result: LegacySimResult }) {
   const s = result.series;
 
   const speed = useMemo(() => {
