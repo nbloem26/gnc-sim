@@ -81,7 +81,7 @@ cd "$ROOT"
 run_step "Perf budget"
 cmake -S . -B build-perf -DCMAKE_BUILD_TYPE=Release
 cmake --build build-perf -j"$(nproc)" --target gncsim-bench
-for label in homing_3dof homing_6dof_hifi ballistic_round; do
+for label in homing_3dof homing_6dof_hifi ballistic_round entity_lifecycle; do
   ./build-perf/apps/bench/gncsim-bench \
     --config "configs/${label}.json" \
     --budget configs/perf_budget.json \

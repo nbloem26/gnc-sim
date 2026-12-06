@@ -1,5 +1,8 @@
 #include <gtest/gtest.h>
 
+#include <set>
+#include <string>
+
 #include "gncsim/core/Config.hpp"
 #include "gncsim/core/Schema.hpp"
 #include "gncsim/model/EntityRegistry.hpp"
@@ -47,9 +50,17 @@ TEST(EntityLifecycle, RegistryRejectsUnknownFrameTierAndModel) {
 TEST(EntityLifecycle, MetadataAndScheduledScenario) {
   EntityModelRegistry registry;
   const auto models = registry.metadata();
-  ASSERT_EQ(models.size(), 5u);
-  EXPECT_EQ(models[0].model_id, "fixed_wing_3dof");
-  EXPECT_EQ(models[4].fidelity_tier, "fast");
+  const std::set<std::string> expected_models = {"constant_velocity_test", "fixed_wing_3dof",
+                                                 "kinematic_bicycle", "stationary_test",
+                                                 "surface_vessel_kinematic"};
+  std::set<std::string> model_ids;
+  for (const EntityModelMetadata& model : models) {
+    model_ids.insert(model.model_id);
+    EXPECT_EQ(model.fidelity_tier, "fast");
+    EXPECT_FALSE(model.evidence.empty());
+    EXPECT_EQ(model.supported_frame, "enu-wgs84");
+  }
+  EXPECT_EQ(model_ids, expected_models);
 
   SimConfig config;
   config.schema_version = kConfigSchemaVersion;
@@ -68,6 +79,9 @@ TEST(EntityLifecycle, MetadataAndScheduledScenario) {
   ASSERT_EQ(result.entities[0].position_m.size(), 4u);
   EXPECT_DOUBLE_EQ(result.entities[0].position_m.back().x, 10.0);
   EXPECT_NEAR(result.entities[1].position_m.back().x, 0.6, 1e-12);
+  EXPECT_TRUE(result.entities[0].terminated);
+  EXPECT_EQ(result.entities[0].terminal.code, "simulation_end");
+  EXPECT_DOUBLE_EQ(result.entities[0].terminal.time_s, 0.3);
   EXPECT_TRUE(result.entities[1].terminated);
   EXPECT_EQ(result.entities[1].terminal.code, "simulation_end");
 }

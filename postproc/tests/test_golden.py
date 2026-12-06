@@ -27,6 +27,24 @@ def test_golden_baseline_exists():
 
 
 @requires_cli()
+def test_entity_golden_has_sampled_trajectory_evidence() -> None:
+    """Schema-v2 golden coverage protects trajectories, not only structural counts."""
+    golden_data = golden.load_golden()
+    metrics = golden_data["cases"]["entity_lifecycle"]["metrics"]
+    trajectory_keys = [key for key in metrics if key.startswith("trajectory.")]
+    assert trajectory_keys
+    for entity_index in range(5):
+        assert any(f"entity.{entity_index}.position_m" in key for key in trajectory_keys)
+        assert any(f"entity.{entity_index}.velocity_mps" in key for key in trajectory_keys)
+        terminal_prefix = f"trajectory.entity.{entity_index}.terminal"
+        assert metrics[f"{terminal_prefix}.terminated"] == 1.0
+        assert metrics[f"{terminal_prefix}.time_s"] == 1.0
+        assert metrics[f"{terminal_prefix}.code_hash"] > 0.0
+        assert metrics[f"{terminal_prefix}.reason_hash"] > 0.0
+    assert any("timestamp" in key for key in trajectory_keys)
+
+
+@requires_cli()
 def test_golden_no_regression_fast_subset():
     """A representative subset matches the committed golden within tolerance."""
     g = golden.load_golden()

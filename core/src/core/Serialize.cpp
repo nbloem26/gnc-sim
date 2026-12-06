@@ -219,12 +219,19 @@ std::string toManifestJson(const SimResult& r, const std::string& config_echo) {
       for (const auto& v : e.velocity_mps) velocities.push_back(json::array({v.x, v.y, v.z}));
       channels["position_m"] = positions;
       channels["velocity_mps"] = velocities;
-      entities.push_back({{"entity_id", e.entity_id},
-                          {"kind", e.kind},
-                          {"model", e.model},
-                          {"start_index", e.start_index},
-                          {"terminal", nullptr},
-                          {"channels", channels}});
+      json entity = {{"entity_id", e.entity_id},
+                     {"kind", e.kind},
+                     {"model", e.model},
+                     {"start_index", e.start_index},
+                     {"channels", channels}};
+      if (e.terminated) {
+        entity["terminal"] = {{"code", e.terminal.code},
+                              {"time_s", e.terminal.time_s},
+                              {"reason", e.terminal.reason}};
+      } else {
+        entity["terminal"] = nullptr;
+      }
+      entities.push_back(entity);
     }
     out["entities"] = entities;
     json events = json::array();

@@ -142,6 +142,15 @@ TEST(MultiEntity, ParsesFixtureAndSerializes) {
   EXPECT_EQ(parsed["events"][0]["type"], "scenario_start");
   EXPECT_EQ(parsed["events"][parsed["events"].size() - 1]["type"], "simulation_end");
 
+  const auto manifest = nlohmann::json::parse(toManifestJson(r));
+  ASSERT_EQ(manifest["entities"].size(), 2u);
+  for (const auto& entity : manifest["entities"]) {
+    ASSERT_TRUE(entity["terminal"].is_object());
+    EXPECT_EQ(entity["terminal"]["code"], "simulation_end");
+    EXPECT_DOUBLE_EQ(entity["terminal"]["time_s"].get<double>(), 0.01);
+    EXPECT_EQ(entity["terminal"]["reason"], "shared simulation horizon");
+  }
+
   const auto csv = toCsvFiles(r);
   ASSERT_TRUE(csv.count("entities.csv"));
   EXPECT_NE(csv.at("entities.csv").find("aircraft-1"), std::string::npos);

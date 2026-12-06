@@ -35,7 +35,12 @@ class StationaryTestModel final : public IEntityModel {
     return {state.position_m, {0.0, 0.0, 0.0}};
   }
 
-  EntityModelTerminalState terminal(const EntityRuntimeState&, double) const override { return {}; }
+  EntityModelTerminalState terminal(const EntityRuntimeState& state,
+                                    double end_time_s) const override {
+    return state.time_s >= end_time_s
+               ? EntityModelTerminalState{true, "simulation_end", "shared simulation horizon"}
+               : EntityModelTerminalState{};
+  }
 };
 
 class PassthroughEntityModel final : public IEntityModel {

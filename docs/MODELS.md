@@ -21,6 +21,7 @@ Models are selected from the config (see [DATA_CONTRACT.md](DATA_CONTRACT.md)):
 | Tracking | `trackers.association.mode` | `none`, `jpda` |
 | Environment | `env.frame` | `flat`, `round` |
 | Threat | `target.maneuver` | `constant`, `weave`, `icbm`, `hgv`, `rv_penaids` |
+| Entity | `entities[].model` | `fixed_wing_3dof`, `kinematic_bicycle`, `surface_vessel_kinematic`, `stationary_test`, `constant_velocity_test` |
 
 > **Adding a model?** You must also add its page here **and** a row to the
 > [V&V matrix](VNV_MATRIX.md) (see `AGENTS.md` → *Adding a model*). The consistency test
@@ -155,19 +156,37 @@ Models are selected from the config (see [DATA_CONTRACT.md](DATA_CONTRACT.md)):
 
 ---
 
-## Kinematic surface-vessel entities
+## Kinematic entities
 
-`surface_vessel_kinematic` is a bounded geographic/kinematic boat model. Vessel speed is treated
+### `surface_vessel_kinematic` — Bounded kinematic vessel
+
+**Assumptions.** This is a bounded geographic/kinematic boat model. Vessel speed is treated
 along its heading; heading advances at a maximum turn rate; optional constant east/north current is
-added to ground velocity. It does not model waves, wind, hydrodynamic forces, hull design, CFD, or
-sea states. Generic parameter sets are configurable rather than named-vessel replicas.
+added to ground velocity.
 
-Evidence: `tests/surface_vessel_test.cpp`.
+**Governing equations.**
 
-## Kinematic bicycle ground vehicles
+- `x_dot = v cos(heading) + current_east`, `y_dot = v sin(heading) + current_north`
+- `heading_dot = clamp(delta_heading, -max_turn, max_turn)`
 
-`kinematic_bicycle` is a low-order, no-tire-dynamics road/path model in ENU. It advances position
-using rear-axle speed and bicycle yaw rate:
+**Validity envelope:** constant depth/sea level, flat ENU motion, bounded speed and turn rate,
+and constant east/north current. **Unsupported:** waves, wind loads, sea states, hydrodynamic or
+hull forces, maneuver coupling, collision/grounding, and named-vessel replication.
+
+**Independent benchmark and tolerance:** straight motion, 0.25 rad/s turn saturation, and
+1.5/-0.5 m/s current advection in `tests/surface_vessel_test.cpp`; analytic position/heading checks
+use `1e-12` absolute tolerance.
+
+**References.** Analytic constant-heading and constant-turn kinematics in the C++ benchmark.
+
+**Evidence:** `tests/surface_vessel_test.cpp` and the `entity_lifecycle` fast-tier fixture.
+
+### `kinematic_bicycle` — Kinematic bicycle ground vehicle
+
+**Assumptions.** This is a low-order, no-tire-dynamics road/path model in ENU. It advances position
+using rear-axle speed and bicycle yaw rate.
+
+**Governing equations.**
 
 - `x_dot = v cos(heading)`
 - `y_dot = v sin(heading)`
@@ -177,13 +196,22 @@ The default parameters are 2.7 m wheelbase, 0.60 rad steering limit, 35 m/s spee
 3 m/s² acceleration limit. Initial `waypoints_m` may be supplied as an ordered local 3-vector sequence;
 the first version validates and preserves the route but does not perform network routing or silently
 teleport around unsupported geometry. Reverse motion is supported numerically by negative speed.
-Traffic rules, collisions, tire forces, and GIS ingestion are out of scope.
 
-Evidence: `tests/kinematic_bicycle_test.cpp`.
+**Validity envelope:** planar ENU, low-order no-slip representation, bounded steering/speed, and
+constant model parameters. **Unsupported:** tire slip, suspension, roll/pitch, drivetrain dynamics,
+traffic rules, collisions, road friction, network routing, and GIS ingestion.
 
-## Fixed-wing kinematic 3DOF entities
+**Independent benchmark and tolerance:** straight motion and constant-radius turning use the analytic
+rear-axle equations with `1e-12` absolute tolerance; steering/speed acceleration saturation is also
+checked deterministically in `tests/kinematic_bicycle_test.cpp`.
 
-`fixed_wing_3dof` is a deliberately low-order kinematic model. It advances position in ENU using
+**References.** The standard kinematic bicycle model and analytic constant-radius equations.
+
+**Evidence:** `tests/kinematic_bicycle_test.cpp` and the `entity_lifecycle` fast-tier fixture.
+
+### `fixed_wing_3dof` — Kinematic 3DOF fixed-wing entity
+
+**Assumptions.** This is a deliberately low-order kinematic model. It advances position in ENU using
 speed, heading, and flight-path angle; it has no aerodynamic forces, stall, propulsion, or energy
 model. Archetypes are illustrative parameter sets:
 
@@ -192,22 +220,58 @@ model. Archetypes are illustrative parameter sets:
 - `small_uav`: 12–55 m/s, 3 m/s² acceleration, 0.60 rad/s turn, 0.35 rad/s climb.
 
 Command inputs are speed, heading, and flight-path-angle targets; speed/turn/climb saturation is
-applied. Altitude ≤0 is `ground_impact`. Validity excludes stall, atmospheric energy, takeoff,
-landing dynamics, and named-aircraft replication.
+applied. Governing kinematics are:
 
-Evidence: `tests/fixed_wing_test.cpp` and `configs/entity_lifecycle.json`.
+- `v_dot = clamp(desired_speed - speed, -accel_limit*dt, accel_limit*dt)`, advanced in fixed steps
+- `heading_dot = clamp(desired_heading - heading, -turn_limit*dt, turn_limit*dt) / dt`
+- `fpa_dot = clamp(desired_fpa - fpa, -climb_limit*dt, climb_limit*dt) / dt`
+- `position_dot = v*[cos(fpa) cos(heading), cos(fpa) sin(heading), sin(fpa)]`
 
-## Heterogeneous entity lifecycle
+**Validity envelope:** generic transport/trainer/small-UAV archetypes, 3DOF ENU kinematics, command
+saturation, fixed-step replay, and altitude above ground. Altitude ≤0 is `ground_impact`.
+**Unsupported:** stall, aerodynamics, propulsion/energy, winds, takeoff/landing dynamics, attitude,
+control-system transients, and named-aircraft replication.
 
-### `stationary_test` and `constant_velocity_test`
+**Independent benchmark and tolerance:** straight motion and turn/speed/FPA saturation use analytic
+or bound checks in `tests/fixed_wing_test.cpp`; continuous position/heading values use `1e-9`
+absolute tolerance.
 
-These are independently testable entity registry adapters. They are not vehicle dynamics claims:
-- Stationary state remains fixed and only simulation time advances.
-- Constant-velocity state advances by `position_m += velocity_mps × dt_s` with fixed-step integration.
-- Both support the `enu-wgs84` frame and `fast` fidelity tier.
-- They are used to verify lifecycle, registry, and scheduler independence; real aircraft, ground, and marine dynamics are separate issues.
+**References.** Standard 3DOF local-ENU kinematic propagation.
 
-Evidence: `tests/entity_lifecycle_test.cpp` and the `entity_lifecycle` parity fixture.
+**Evidence:** `tests/fixed_wing_test.cpp` and `configs/entity_lifecycle.json`.
+
+### `stationary_test` — Stationary lifecycle adapter
+
+**Assumptions.** The adapter is a deterministic registry/lifecycle test double, not a vehicle model.
+
+**Governing equation.** `position_m(t + dt_s) = position_m(t)`; only `time_s` advances.
+
+**Validity envelope:** fixed ENU position in the `enu-wgs84` frame under the `fast` fidelity tier.
+**Unsupported:** physical vehicle behavior, motion commands, and scenario-domain accuracy claims.
+
+**Independent benchmark and tolerance:** `tests/entity_lifecycle_test.cpp` uses exact equality for
+position invariance and fixed-step lifecycle behavior.
+
+**References.** No physical reference applies; the analytic identity equation is the claim.
+
+**Evidence:** `tests/entity_lifecycle_test.cpp` and the `entity_lifecycle` parity fixture.
+
+### `constant_velocity_test` — Constant-velocity lifecycle adapter
+
+**Assumptions.** The adapter is a deterministic registry/lifecycle test double with invariant
+velocity, not a vehicle dynamics model.
+
+**Governing equation.** `position_m(t + dt_s) = position_m(t) + velocity_mps × dt_s`.
+
+**Validity envelope:** constant velocity in the `enu-wgs84` frame under the `fast` fidelity tier.
+**Unsupported:** acceleration, control inputs, contacts, and physical vehicle accuracy claims.
+
+**Independent benchmark and tolerance:** `tests/entity_lifecycle_test.cpp` verifies the update at
+`1e-12` absolute tolerance and exact terminal/lifecycle state.
+
+**References.** Analytic constant-velocity kinematics are the sole physical claim.
+
+**Evidence:** `tests/entity_lifecycle_test.cpp` and the `entity_lifecycle` parity fixture.
 
 ## Dynamics
 

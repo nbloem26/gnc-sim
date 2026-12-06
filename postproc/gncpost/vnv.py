@@ -27,6 +27,7 @@ from pathlib import Path
 from . import REPO_ROOT
 
 VNV_MATRIX_PATH = REPO_ROOT / "docs" / "VNV_MATRIX.md"
+MODELS_PATH = REPO_ROOT / "docs" / "MODELS.md"
 REGISTRY_PATH = REPO_ROOT / "core" / "src" / "model" / "Registry.cpp"
 GOLDEN_PATH = REPO_ROOT / "postproc" / "golden" / "golden.json"
 TESTS_DIR = REPO_ROOT / "tests"
@@ -201,11 +202,30 @@ def parse_shipped_models(path: Path = REGISTRY_PATH) -> dict[str, list[str]]:
     return shipped
 
 
+def _model_doc_section(text: str, model: str) -> str | None:
+    """Return the dedicated Markdown section headed with the exact model ID."""
+    headings = list(re.finditer(r"(?m)^(#{2,4})\s+.*$", text))
+    needle = f"`{model}`"
+    for index, heading in enumerate(headings):
+        heading_models = re.findall(r"`([^`]+)`", heading.group(0))
+        if heading_models != [model] or needle not in heading.group(0):
+            continue
+        level = len(heading.group(1))
+        end = len(text)
+        for following in headings[index + 1 :]:
+            if len(following.group(1)) <= level:
+                end = following.start()
+                break
+        return text[heading.start() : end]
+    return None
+
+
 def check_consistency(
     matrix_path: Path = VNV_MATRIX_PATH,
     registry_path: Path = REGISTRY_PATH,
     golden_path: Path = GOLDEN_PATH,
     tests_dir: Path = TESTS_DIR,
+    models_path: Path = MODELS_PATH,
 ) -> ConsistencyReport:
     """Cross-check the V&V matrix against the shipped model set + golden + tests.
 
@@ -228,11 +248,35 @@ def check_consistency(
     for r in rows:
         rows_by_model.setdefault(bare_model(r), []).append(r)
 
-    # (1) Every shipped model has >=1 row.
+    # (1) Every shipped model has >=1 row in its actual registry family. A row for the same ID in
+    # another family must not satisfy coverage (important as the entity registry grows).
     for family, keys in shipped.items():
         for key in keys:
-            if key not in rows_by_model:
+            matching_rows = rows_by_model.get(key, [])
+            if not any(row.family == family for row in matching_rows):
                 report.problems.append(f"shipped {family} model '{key}' has no V&V-matrix row")
+
+    # (1b) Every shipped key needs its own detailed credibility section. A summary-table mention
+    # or another model's combined section is deliberately insufficient.
+    models_text = models_path.read_text()
+    required_fields = ("assumption", "governing", "validity", "reference")
+    entity_fields = ("unsupported", "tolerance", "evidence")
+    for family, keys in shipped.items():
+        for key in keys:
+            section = _model_doc_section(models_text, key)
+            if section is None:
+                report.problems.append(
+                    f"shipped {family} model '{key}' has no detailed docs/MODELS.md section"
+                )
+                continue
+            section_lower = section.lower()
+            fields = required_fields + (entity_fields if family == "Entity" else ())
+            missing = [field for field in fields if field not in section_lower]
+            if missing:
+                report.problems.append(
+                    f"shipped {family} model '{key}' docs/MODELS.md section lacks "
+                    f"credibility fields: {', '.join(missing)}"
+                )
 
     # (2) Every golden key in a row is a real golden case.
     for r in rows:
