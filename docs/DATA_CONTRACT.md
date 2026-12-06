@@ -22,8 +22,10 @@ deterministic random stream derived from scenario seed, entity index, and subsys
 
 ### Earth-frame and domain-adapter limits
 
-The implemented shared frame is geodetic WGS-84 origin plus ENU. Local aircraft, ground-vehicle, and
-surface-vessel entities use ENU position/velocity. Spacecraft may convert that contract state through
+The implemented shared frame is geodetic WGS-84 origin plus ENU. Local fixed-wing, rotorcraft,
+ground-vehicle, and surface-vessel entities use ENU position/velocity. Rotorcraft-specific
+attitude/rate and four-rotor state is internal runtime state; the shared entity output remains the
+version-2 position/velocity contract. Spacecraft may convert that contract state through
 ECEF and ECI using `EntityAdapters.hpp`; ECI conversion includes Earth rotation and transport velocity
 terms. The supported geographic extent is WGS-84 latitude in `[-90,90]` degrees and finite longitude;
 pole behavior is defined by the existing Bowring/ECEF primitives, so longitude is ill-conditioned at

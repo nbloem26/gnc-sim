@@ -519,6 +519,7 @@ struct EntityInitialConfig {
   double flight_path_angle_rad = 0.0;
   double desired_speed_mps = -1.0;
   double desired_heading_rad = -1.0;
+  bool desired_heading_rad_set = false;
   double desired_fpa_rad = -1.0;
   double wheelbase_m = 2.7;
   double max_steering_rad = 0.6;
@@ -529,6 +530,9 @@ struct EntityInitialConfig {
   double max_turn_radps = 0.25;
   double current_east_mps = 0.0;
   double current_north_mps = 0.0;
+  double desired_accel_e_mps2 = 0.0;
+  double desired_accel_n_mps2 = 0.0;
+  double desired_accel_up_mps2 = 0.0;
 
   // Generic fixed-wing 6DOF entity (issue #151). A sentinel of -1 selects the archetype default.
   // These fields are deliberately independent of interceptor 6DOF VehicleConfig.
@@ -557,6 +561,13 @@ struct EntityInitialConfig {
   double actuator_deflection_limit_rad = -1.0;
   double actuator_rate_limit_radps = -1.0;
   double control_effectiveness_nm_per_rad = -1.0;
+
+  // Quadrotor 6DOF parameters. -1 selects the archetype default.
+  double arm_m = -1.0;
+  double max_total_thrust_n = -1.0;
+  double max_thrust_n = -1.0;
+  double max_tilt_rad = -1.0;
+  double max_yaw_radps = -1.0;
 };
 
 struct EntityConfig {

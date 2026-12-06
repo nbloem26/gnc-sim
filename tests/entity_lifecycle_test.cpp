@@ -2,6 +2,7 @@
 
 #include <set>
 #include <string>
+#include <utility>
 
 #include "gncsim/core/Config.hpp"
 #include "gncsim/core/Schema.hpp"
@@ -43,20 +44,39 @@ TEST(EntityLifecycle, RegistryRejectsUnknownFrameTierAndModel) {
 
   EXPECT_THROW(registry.create(entity, "enu-wgs84", "fast"), std::invalid_argument);
   entity.model = "stationary_test";
+  entity.kind = "test";
   EXPECT_THROW(registry.create(entity, "ecef", "fast"), std::invalid_argument);
   EXPECT_THROW(registry.create(entity, "enu-wgs84", "hifi"), std::invalid_argument);
+}
+
+TEST(EntityLifecycle, RegistryRejectsKindModelMismatchForEveryDomain) {
+  EntityModelRegistry registry;
+  const std::pair<const char*, const char*> incompatible_models[] = {
+      {"fixed_wing_3dof", "rotorcraft"},   {"fixed_wing_6dof", "rotorcraft"},
+      {"kinematic_bicycle", "rotorcraft"}, {"surface_vessel_kinematic", "rotorcraft"},
+      {"stationary_test", "rotorcraft"},   {"constant_velocity_test", "rotorcraft"},
+      {"quadrotor_6dof", "aircraft"},
+  };
+  for (const auto& [model, kind] : incompatible_models) {
+    EntityConfig entity;
+    entity.entity_id = "mismatch";
+    entity.model = model;
+    entity.kind = kind;
+    EXPECT_THROW(registry.create(entity, "enu-wgs84", "fast"), std::invalid_argument)
+        << model << " must reject kind " << kind;
+  }
 }
 
 TEST(EntityLifecycle, MetadataAndScheduledScenario) {
   EntityModelRegistry registry;
   const auto models = registry.metadata();
-  const std::set<std::string> expected_models = {"constant_velocity_test", "fixed_wing_3dof",
-                                                 "kinematic_bicycle", "stationary_test",
-                                                 "surface_vessel_kinematic"};
+  const std::set<std::string> expected_models = {
+      "constant_velocity_test", "fixed_wing_3dof", "fixed_wing_6dof",         "kinematic_bicycle",
+      "quadrotor_6dof",         "stationary_test", "surface_vessel_kinematic"};
   std::set<std::string> model_ids;
   for (const EntityModelMetadata& model : models) {
     model_ids.insert(model.model_id);
-    EXPECT_EQ(model.fidelity_tier, "fast");
+    EXPECT_EQ(model.fidelity_tier, model.model_id == "fixed_wing_6dof" ? "hifi" : "fast");
     EXPECT_FALSE(model.evidence.empty());
     EXPECT_EQ(model.supported_frame, "enu-wgs84");
   }

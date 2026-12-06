@@ -54,10 +54,15 @@ Every entity has a stable non-empty unique `entity_id`, a `kind`, and a `model` 
 }
 ```
 
-- Kinds in this proposal: `aircraft`, `ground_vehicle`, `surface_vessel`, and later `spacecraft`.
+- Kinds in this proposal: `aircraft`, `rotorcraft`, `ground_vehicle`, `surface_vessel`, and later `spacecraft`.
 - Model type IDs are registry keys, not free-form names. Unknown kinds/models are errors.
 - Initial position and velocity use the shared contract frame and the unit names in this proposal.
 - Future channel naming may be normalized, but existing version-1 keys remain untouched.
+- `quadrotor_6dof` accepts `archetype` (`small` or `utility`) plus optional positive
+  `mass_kg`, `arm_m`, `max_thrust_n`, `max_total_thrust_n`, `max_tilt_rad`, and
+  `max_yaw_radps` overrides. It also accepts `desired_accel_e_mps2`,
+  `desired_accel_n_mps2`, `desired_accel_up_mps2`, and optional `desired_heading_rad` commands.
+  Heading presence is independent of sign, so negative wrapped headings are valid commands.
 
 ## 4. Shared frame and units
 

@@ -21,7 +21,7 @@ Models are selected from the config (see [DATA_CONTRACT.md](DATA_CONTRACT.md)):
 | Tracking | `trackers.association.mode` | `none`, `jpda` |
 | Environment | `env.frame` | `flat`, `round` |
 | Threat | `target.maneuver` | `constant`, `weave`, `icbm`, `hgv`, `rv_penaids` |
-| Entity | `entities[].model` | `fixed_wing_3dof`, `kinematic_bicycle`, `surface_vessel_kinematic`, `stationary_test`, `constant_velocity_test` |
+| Entity | `entities[].model` | `fixed_wing_3dof`, `fixed_wing_6dof`, `quadrotor_6dof`, `kinematic_bicycle`, `surface_vessel_kinematic`, `stationary_test`, `constant_velocity_test` |
 
 > **Adding a model?** You must also add its page here **and** a row to the
 > [V&V matrix](VNV_MATRIX.md) (see `AGENTS.md` → *Adding a model*). The consistency test
@@ -277,6 +277,69 @@ absolute tolerance.
   definitions in `configs/aircraft_6dof.json`; no named-aircraft source is claimed.
 - **Evidence:** `tests/aircraft_6dof_test.cpp` and `configs/aircraft_6dof.json`, the native hi-fi
   golden reference.
+
+### `quadrotor_6dof` — Bounded 6DOF quadrotor
+
+- **Assumptions.** Flat-ENU constant gravity, rigid body, diagonal inertia, four independent
+  saturated thrust actuators, and the bounded reference attitude controller.
+- **Governing equations.** `v_dot = R[0,0,sum(T)]/m - [0,0,g]` and
+  `J*omega_dot = tau - omega x (J*omega)`; position and attitude use fixed-step RK4.
+- **Validity limits.** Small command changes and benign, moderate-rate flight within the configured
+  thrust, tilt, yaw-rate, inertia, and attitude envelope; results are not a named-platform claim.
+- **Unsupported regimes.** Blade flapping, induced-flow variation, ground effect, rotor wake,
+  body/rotor drag, propeller gyroscopic effects, motor/ESC/drivetrain lag, battery sag, wind, and
+  blade-level aerodynamics.
+- **Benchmark tolerance.** Analytic hover, constant acceleration, X-layout mixing, and controller
+  settling checks in `tests/quadrotor_test.cpp` use explicit numerical tolerances; reproducibility is
+  exact for a fixed seed and step size.
+- **References.** Standard rigid-body multirotor equations and X-layout thrust/moment allocation.
+
+`quadrotor_6dof` is a bounded 12-state rigid-body multirotor model (ENU position/velocity, ZYX body
+Euler attitude, and body angular velocity) with four independent thrust actuators. It is **not** a
+conventional helicopter model and is not blade-level, drivetrain-level, rotor-CFD, or named-platform
+fidelity. Two illustrative, non-replica archetypes are shipped:
+
+- `small`: 1.20 kg, 0.125 m arm, 22 N total thrust bound, 30° tilt and 1.5 rad/s yaw commands.
+- `utility`: 5.00 kg, 0.300 m arm, 100 N total thrust bound, 23° tilt and 0.8 rad/s yaw commands.
+
+For mass `m`, body-to-ENU attitude matrix `R`, body angular velocity `ω`, diagonal inertia `J`, rotor
+forces `T1..T4`, and rotor moment `τ`, the dynamics are
+
+- `p_dot = v`
+- `v_dot = R [0,0,(ΣT_i)] / m - [0,0,g]`
+- `J ω_dot = τ - ω × (J ω)`
+- Euler rates use the standard ZYX conversion from body `p,q,r`; controller attitude targets stay
+  within the documented 0.40 to 0.52 rad tilt envelope, well away from the π/2 Euler singularity.
+
+The test controller is deliberately separate from these vehicle equations. It rotates commanded
+ENU acceleration into the commanded-yaw frame, derives roll and pitch from one common specific-force
+vector, and limits tilt radially around that vector so combined-axis azimuth is preserved. Roll/pitch
+are not independently clamped. The controller uses attitude PD control to request moments and yaw
+rate is separately bounded. For equilibrium at zero roll/pitch, commanded hover thrust is `mg`.
+For a constant east acceleration `a_e`, an aligned target has `θ = atan2(a_e,g)` and
+`T = m sqrt(g²+a_e²)`; RK4
+integration then reproduces `v_e=a_e t` and `p_e=½a_e t²` analytically. This controller is a stable
+reference input, not a claim of closed-loop field performance.
+
+For an X layout, rotor order is front-right, rear-right, rear-left, front-left. With arm `l`, yaw
+moment coefficient `k_yaw`, and requested `(T, τx, τy, τz)`, the inverse allocation is
+
+- `T1 = T/4 - τx√2/(4l) - τy√2/(4l) + τz/(4k_yaw)`
+- `T2 = T/4 - τx√2/(4l) + τy√2/(4l) - τz/(4k_yaw)`
+- `T3 = T/4 + τx√2/(4l) + τy√2/(4l) + τz/(4k_yaw)`
+- `T4 = T/4 + τx√2/(4l) - τy√2/(4l) - τz/(4k_yaw)`.
+
+Commands are first clipped to each rotor's `[0,max_thrust_n]`, then uniformly scaled if needed to
+obey `max_total_thrust_n`. Vehicle moments are recomputed from the **saturated** commands. Parameters
+must be positive and finite; the total bound must both support hover and not exceed four rotor
+limits. Deterministic fixed-step RK4 is valid for small command changes and benign, moderate-rate
+flight inside the configured limits. Omitted effects include blade flapping, induced-flow variation,
+ground effect, rotor wake, body/rotor drag, propeller gyroscopic effects, motor/ESC/drivetrain
+lag, battery sag, wind, and blade-level aero. No named-platform replication is implied. Hover,
+constant-acceleration translation, controlled translation/yaw settling, independent X-mixing,
+saturation, determinism, and invalid-configuration checks are in `tests/quadrotor_test.cpp`.
+
+Evidence: `tests/quadrotor_test.cpp`, `docs/VNV_MATRIX.md`, and `configs/entity_lifecycle.json`.
 
 ## Heterogeneous entity lifecycle
 
