@@ -26,6 +26,9 @@ struct EntityRuntimeState {
   double desired_speed_mps = -1.0;
   double desired_heading_rad = -1.0;
   double desired_fpa_rad = -1.0;
+  // Internal inertial state for spacecraft. ENU telemetry is derived from this state.
+  Vector3 position_eci_m;
+  Vector3 velocity_eci_mps;
 };
 
 struct EntityModelTerminalState {

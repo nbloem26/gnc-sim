@@ -55,23 +55,61 @@ function runParity(name) {
   const wasmResult = JSON.parse(mod.run_sim(configText));
   if (wasmResult.error) throw new Error(`WASM run_sim error: ${wasmResult.error}`);
 
-  let dMiss = 0;
+  let maxDelta = 0;
   let nNative;
   let nWasm;
-  let ok;
+  let structurallyEqual = true;
   if (cfg.schema_version === 2) {
     nNative = nativeManifest.timestamps_s?.length ?? 0;
     nWasm = wasmResult.timestamps_s?.length ?? 0;
-    dMiss = nativeManifest.entities?.length === wasmResult.entities?.length ? 0 : 1;
-    ok = dMiss <= TOL && nNative === nWasm &&
-         (nativeManifest.entities?.length ?? 0) === (wasmResult.entities?.length ?? 0);
+    const compareNumbers = (nativeValue, wasmValue) => {
+      if (typeof nativeValue !== 'number' || typeof wasmValue !== 'number') return false;
+      maxDelta = Math.max(maxDelta, Math.abs(nativeValue - wasmValue));
+      return true;
+    };
+    const compareVector = (nativeVector, wasmVector) => nativeVector?.length === 3 &&
+      wasmVector?.length === 3 &&
+      compareNumbers(nativeVector[0], wasmVector[0]) &&
+      compareNumbers(nativeVector[1], wasmVector[1]) &&
+      compareNumbers(nativeVector[2], wasmVector[2]);
+
+    structurallyEqual = nativeManifest.entities?.length === wasmResult.entities?.length &&
+      nNative === nWasm;
+    for (let i = 0; structurallyEqual && i < nNative; ++i) {
+      structurallyEqual = compareNumbers(
+        nativeManifest.timestamps_s[i], wasmResult.timestamps_s[i],
+      ) && structurallyEqual;
+    }
+    for (let entityIndex = 0;
+      structurallyEqual && entityIndex < nativeManifest.entities.length; ++entityIndex) {
+      const nativeEntity = nativeManifest.entities[entityIndex];
+      const wasmEntity = wasmResult.entities[entityIndex];
+      const nativePosition = nativeEntity.channels?.position_m;
+      const wasmPosition = wasmEntity.channels?.position_m;
+      const nativeVelocity = nativeEntity.channels?.velocity_mps;
+      const wasmVelocity = wasmEntity.channels?.velocity_mps;
+      const nativeTerminal = nativeEntity.terminal;
+      const wasmTerminal = wasmEntity.terminal;
+      structurallyEqual = nativeEntity.entity_id === wasmEntity.entity_id &&
+        nativeEntity.kind === wasmEntity.kind && nativeEntity.model === wasmEntity.model &&
+        nativeEntity.start_index === wasmEntity.start_index &&
+        nativeTerminal?.code === wasmTerminal?.code &&
+        nativeTerminal?.reason === wasmTerminal?.reason &&
+        (nativeTerminal === null || compareNumbers(nativeTerminal?.time_s, wasmTerminal?.time_s)) &&
+        nativePosition?.length === wasmPosition?.length &&
+        nativeVelocity?.length === wasmVelocity?.length && structurallyEqual;
+      for (let i = 0; structurallyEqual && i < nativePosition.length; ++i) {
+        structurallyEqual = compareVector(nativePosition[i], wasmPosition[i]) &&
+          compareVector(nativeVelocity[i], wasmVelocity[i]) && structurallyEqual;
+      }
+    }
   } else {
-    dMiss = Math.abs(nativeManifest.miss_distance - wasmResult.miss_distance);
+    maxDelta = Math.abs(nativeManifest.miss_distance - wasmResult.miss_distance);
     nNative = nativeManifest.num_frames;
     nWasm = wasmResult.series.t.length;
-    ok = dMiss <= TOL && nNative === nWasm;
   }
-  return { dMiss, nNative, nWasm, ok };
+  const ok = structurallyEqual && maxDelta <= TOL && nNative === nWasm;
+  return { dMiss: maxDelta, nNative, nWasm, ok };
 }
 
 let failures = 0;

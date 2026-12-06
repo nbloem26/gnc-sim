@@ -6,6 +6,7 @@
 #include "gncsim/model/FixedWing.hpp"
 #include "gncsim/model/KinematicBicycle.hpp"
 #include "gncsim/model/SurfaceVessel.hpp"
+#include "gncsim/model/TwoBodyOrbit.hpp"
 
 namespace gncsim {
 
@@ -105,13 +106,33 @@ class ConstantVelocityTestModel final : public IEntityModel {
   }
 };
 
+std::string expectedEntityKind(const std::string& model) {
+  if (model == "fixed_wing_3dof") return "aircraft";
+  if (model == "kinematic_bicycle") return "ground_vehicle";
+  if (model == "surface_vessel_kinematic") return "surface_vessel";
+  if (model == "two_body") return "spacecraft";
+  if (model == "stationary_test" || model == "constant_velocity_test") return "test";
+  return "";
+}
+
 }  // namespace
 
 EntityModelRegistry::EntityModelRegistry() = default;
 
 std::unique_ptr<IEntityModel> EntityModelRegistry::create(const EntityConfig& entity,
                                                           const std::string& frame,
-                                                          const std::string& tier) const {
+                                                          const std::string& tier,
+                                                          const GeodeticOrigin& origin,
+                                                          double epoch_time_s) const {
+  const std::string expected_kind = expectedEntityKind(entity.model);
+  if (!expected_kind.empty() && entity.kind != expected_kind) {
+    throw std::invalid_argument("entity model '" + entity.model + "' requires kind '" +
+                                expected_kind + "', not '" + entity.kind + "'");
+  }
+  if (entity.model == "two_body" && !entity.initial.eci_initial) {
+    throw std::invalid_argument("entity model 'two_body' requires ECI initial state");
+  }
+
   if (entity.model == "stationary_test") {
     auto model = std::make_unique<StationaryTestModel>();
     const auto metadata = model->metadata();
@@ -181,6 +202,18 @@ std::unique_ptr<IEntityModel> EntityModelRegistry::create(const EntityConfig& en
     }
     return model;
   }
+  if (entity.model == "two_body") {
+    auto model = std::make_unique<TwoBodyOrbitEntityModel>(origin, epoch_time_s);
+    const auto metadata = model->metadata();
+    if (metadata.supported_frame != frame) {
+      throw std::invalid_argument("entity model 'two_body' does not support frame '" + frame + "'");
+    }
+    if (metadata.fidelity_tier != tier) {
+      throw std::invalid_argument("entity model 'two_body' is tier '" + metadata.fidelity_tier +
+                                  "', not '" + tier + "'");
+    }
+    return model;
+  }
   if (entity.model == "constant_velocity_test") {
     auto model = std::make_unique<ConstantVelocityTestModel>();
     const auto metadata = model->metadata();
@@ -205,6 +238,8 @@ std::vector<EntityModelMetadata> EntityModelRegistry::metadata() const {
            "tests/surface_vessel_test.cpp"},
           {"kinematic_bicycle", "ground_vehicle", "position_m velocity_mps heading_rad speed_mps",
            "enu-wgs84", "fast", "tests/entity_lifecycle_test.cpp"},
+          {"two_body", "spacecraft", "position_m velocity_mps (ECI internally)", "enu-wgs84",
+           "fast", "tests/two_body_orbit_test.cpp docs/MODELS.md"},
           {"stationary_test", "test", "position_m velocity_mps", "enu-wgs84", "fast",
            "tests/entity_lifecycle_test.cpp"},
           {"constant_velocity_test", "test", "position_m velocity_mps", "enu-wgs84", "fast",

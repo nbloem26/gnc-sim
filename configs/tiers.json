@@ -26,6 +26,7 @@
       "fixed_wing_3dof": "fast",
       "kinematic_bicycle": "fast",
       "surface_vessel_kinematic": "fast",
+      "two_body": "fast",
       "stationary_test": "fast",
       "constant_velocity_test": "fast"
     },
@@ -65,6 +66,7 @@
   },
   "fast_tier_configs": [
     "entity_lifecycle",
+    "spacecraft_two_body",
     "homing_3dof",
     "homing_6dof",
     "homing_3dof_ekf",
@@ -88,6 +90,7 @@
   ],
   "config_models": {
     "entity_lifecycle": ["fixed_wing_3dof", "kinematic_bicycle", "surface_vessel_kinematic", "stationary_test", "constant_velocity_test"],
+    "spacecraft_two_body": ["two_body"],
     "homing_3dof": ["pronav", "alpha_beta", "3dof", "flat", "constant"],
     "homing_6dof": ["pronav", "alpha_beta", "6dof", "flat", "constant"],
     "homing_3dof_ekf": ["pronav", "ekf", "3dof", "flat", "constant"],

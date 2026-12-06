@@ -529,6 +529,9 @@ struct EntityInitialConfig {
   double max_turn_radps = 0.25;
   double current_east_mps = 0.0;
   double current_north_mps = 0.0;
+  bool eci_initial = false;
+  Vector3 position_eci_m;
+  Vector3 velocity_eci_mps;
 };
 
 struct EntityConfig {

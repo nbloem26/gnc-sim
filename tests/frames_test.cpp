@@ -308,6 +308,28 @@ TEST(EntityAdapters, MidAndHighLatitudeRoundTrips) {
   }
 }
 
+TEST(EntityAdapters, InertialToEarthFixedVelocityIncludesRotationTransport) {
+  const double radius_m = 7000000.0;
+  const double time_s = 137.0;
+  const Vector3 r_eci{radius_m, 0.0, 0.0};
+  const Vector3 v_eci{12.0, 7500.0, -3.0};
+  const double theta_rad = wgs84::kOmega * time_s;
+  const double cos_theta = std::cos(theta_rad);
+  const double sin_theta = std::sin(theta_rad);
+  const Vector3 v_relative{v_eci.x, v_eci.y - wgs84::kOmega * radius_m, v_eci.z};
+  const Vector3 expected{cos_theta * v_relative.x + sin_theta * v_relative.y,
+                         -sin_theta * v_relative.x + cos_theta * v_relative.y, v_relative.z};
+
+  const Vector3 actual = eciVelToEcef(r_eci, v_eci, time_s);
+  EXPECT_NEAR((actual - expected).norm(), 0.0, 1e-12);
+  const Vector3 rotation_only{cos_theta * v_eci.x + sin_theta * v_eci.y,
+                              -sin_theta * v_eci.x + cos_theta * v_eci.y, v_eci.z};
+  EXPECT_GT((expected - rotation_only).norm(), 400.0);
+
+  const Vector3 roundtrip = ecefVelToEci(eciToEcef(r_eci, time_s), actual, time_s);
+  EXPECT_NEAR((roundtrip - v_eci).norm(), 0.0, 1e-9);
+}
+
 TEST(EntityAdapters, DomainEnvironmentSeams) {
   EXPECT_TRUE(domainEnvironment("aircraft").atmosphere_enabled);
   EXPECT_FALSE(domainEnvironment("ground_vehicle").atmosphere_enabled);

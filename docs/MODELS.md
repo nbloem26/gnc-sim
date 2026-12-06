@@ -197,6 +197,30 @@ landing dynamics, and named-aircraft replication.
 
 Evidence: `tests/fixed_wing_test.cpp` and `configs/entity_lifecycle.json`.
 
+## Two-body spacecraft entities
+
+`two_body` propagates spacecraft in an Earth-centred inertial (ECI) frame using the point-mass
+central-gravity acceleration `a = -GM r / |r|^3`, integrated by deterministic fixed-step classical
+RK4. Schema-v2 configuration requires an explicit `eci_position_m` and `eci_velocity_mps` pair and
+the `spacecraft` entity kind. An ENU initial pair is not accepted for `two_body`, avoiding an
+ambiguous origin/epoch interpretation; playback telemetry remains ENU.
+
+Telemetry is converted back to ENU at each state time. Time `t` is scenario-epoch seconds, with
+`theta = omega_earth * t` and ECI/ECEF coincident at `t=0`; the convention is not tied to UTC or a
+realization of J2000 and includes no leap-second, polar-motion, or nutation conversion. Converting
+velocity to the rotating Earth-fixed frame applies
+`v_ecef = Rz(-theta) (v_eci - omega_earth x r_eci)`. There is no J2, drag,
+third body, thrust, attitude, relativity, ephemeris, or conjunction model.
+
+Validation covers a full period of a 7,000 km-radius circular orbit and propagation from perigee to
+apogee of an ellipse with 7,000/9,000 km apsis radii, at RK4 steps of 1–10 seconds. Circular position
+is checked to 5 m, elliptical apsides to 50 m, radius drift to 20 m, and relative specific-energy
+drift to `1e-5`; angular-momentum drift is checked to 0.2 m²/s. This is a replay-scale model, not an
+operational orbit propagator. Accuracy degrades for coarser steps, close approaches to Earth, long
+durations, or scenarios requiring the omitted perturbations.
+
+Evidence: `tests/two_body_orbit_test.cpp` and `configs/spacecraft_two_body.json`.
+
 ## Heterogeneous entity lifecycle
 
 ### `stationary_test` and `constant_velocity_test`
