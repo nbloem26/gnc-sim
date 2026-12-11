@@ -1,4 +1,5 @@
-import type { EntityResult, SimulationEvent } from '@/lib/types';
+import type { EntityResult, SimulationEvent } from './types';
+import { interpolateVector } from './multiRun';
 
 export interface ReplayEntityState {
   entity: EntityResult;
@@ -13,27 +14,27 @@ export function replayEntityState(
   time_s: number,
 ): ReplayEntityState {
   const start = entity.start_index;
-  const end = start + entity.channels.position_m.length - 1;
-  const clampedTime = Math.max(timestamps_s[0] ?? 0, Math.min(timestamps_s.at(-1) ?? 0, time_s));
-
-  let lastIndex = 0;
-  for (let i = 0; i < timestamps_s.length; i++) {
-    if (timestamps_s[i] <= clampedTime) lastIndex = i;
-  }
-  if (lastIndex < start || lastIndex > end) {
-    return { entity, position_m: null, velocity_mps: null, active: false };
-  }
-
-  const sourceIndex = lastIndex - start;
-  const position = entity.channels.position_m[sourceIndex];
-  const velocity = entity.channels.velocity_mps[sourceIndex];
-  const terminalAt = entity.terminal?.time_s;
-  const active = terminalAt === undefined || clampedTime < terminalAt;
+  const sampleCount = Math.min(
+    entity.channels.position_m.length,
+    entity.channels.velocity_mps.length,
+  );
+  const entityTimes_s = timestamps_s.slice(start, start + sampleCount);
+  const position_m = interpolateVector(
+    entityTimes_s,
+    entity.channels.position_m.slice(0, sampleCount),
+    time_s,
+  );
+  const velocity_mps = interpolateVector(
+    entityTimes_s,
+    entity.channels.velocity_mps.slice(0, sampleCount),
+    time_s,
+  );
+  const terminalAt_s = entity.terminal?.time_s;
   return {
     entity,
-    position_m: position ? [position[0], position[1], position[2]] : null,
-    velocity_mps: velocity ? [velocity[0], velocity[1], velocity[2]] : null,
-    active,
+    position_m,
+    velocity_mps,
+    active: position_m !== null && (terminalAt_s === undefined || time_s < terminalAt_s),
   };
 }
 

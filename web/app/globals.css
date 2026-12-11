@@ -415,6 +415,81 @@ button.primary:hover:not(:disabled) {
   font-size: 16px;
 }
 
+/* ---- Multi-run replay ----------------------------------------------------- */
+.multiRunReplay {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+.multiRunHeader {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+.multiRunHeader h2 {
+  margin-bottom: 2px;
+}
+.multiRunIssues {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-top: 12px;
+  padding: 10px 12px;
+  color: var(--err);
+  border: 1px solid rgba(252, 129, 129, 0.45);
+  border-radius: 6px;
+  background: rgba(252, 129, 129, 0.07);
+}
+.multiRunIssues button {
+  align-self: flex-start;
+  margin-top: 4px;
+}
+.runLayers {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  gap: 8px;
+  margin-top: 12px;
+}
+.runLayer {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 10px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--panel-2);
+}
+.runLayer input,
+.channelChecks input {
+  width: auto;
+}
+.runLayer button {
+  padding: 2px 8px;
+}
+.runSwatch {
+  width: 10px;
+  height: 28px;
+  flex: 0 0 10px;
+  border-radius: 999px;
+}
+.channelChecks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+}
+.channelChecks label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.replayClock {
+  flex-wrap: wrap;
+}
+.replayClock > button {
+  padding: 6px 10px;
+}
+
 /* ---- Placeholder / figures ------------------------------------------------ */
 .placeholder {
   border: 1px dashed var(--border);

@@ -1,8 +1,9 @@
 'use client';
 
-import { useCallback, useEffect, useMemo } from 'react';
+import { useMemo } from 'react';
 import type { EntityResult, SimResult } from '@/lib/types';
 import { replayStates } from '@/lib/replay';
+import ReplayClockControls from './ReplayClockControls';
 
 const EMPTY_TIMESTAMPS: number[] = [];
 const EMPTY_ENTITIES: EntityResult[] = [];
@@ -30,20 +31,6 @@ export default function ReplayControls({
   const entities = result.schema_version === 2 ? result.entities : EMPTY_ENTITIES;
   const start = timestamps[0] ?? 0;
   const end = timestamps.at(-1) ?? 0;
-  const setTimeS = useCallback((value: number) => onTimeChange(value), [onTimeChange]);
-
-  useEffect(() => {
-    if (!playing) return;
-    const timer = window.setInterval(() => {
-      if (time_s >= end) {
-        onPlayingChange(false);
-        setTimeS(start);
-      } else {
-        setTimeS(Math.min(end, time_s + (result.dt || 0.1)));
-      }
-    }, 50);
-    return () => window.clearInterval(timer);
-  }, [playing, end, start, result.dt, time_s, setTimeS, onPlayingChange]);
 
   const states = useMemo(
     () => replayStates(entities, timestamps, time_s),
@@ -59,29 +46,15 @@ export default function ReplayControls({
 
   return (
     <section className="panel replayControls">
-      <div className="row" style={{ alignItems: 'center', gap: 12 }}>
-        <button
-          type="button"
-          onClick={() => onPlayingChange(!playing)}
-          disabled={!timestamps.length}
-        >
-          {playing ? 'Pause' : 'Play'}
-        </button>
-        <strong>{time_s.toFixed(3)} s</strong>
-        <input
-          aria-label="Simulation time"
-          type="range"
-          min={start}
-          max={end}
-          step={result.dt || 0.01}
-          value={time_s}
-          onChange={(event) => {
-            onPlayingChange(false);
-            setTimeS(Number(event.target.value));
-          }}
-          style={{ flex: 1 }}
-        />
-      </div>
+      <ReplayClockControls
+        start_s={start}
+        end_s={end}
+        time_s={time_s}
+        playing={playing}
+        step_s={result.dt || 0.1}
+        onTimeChange={onTimeChange}
+        onPlayingChange={onPlayingChange}
+      />
       <div className="row" style={{ flexWrap: 'wrap', gap: 10, marginTop: 8 }}>
         {states.map((state) => (
           <label

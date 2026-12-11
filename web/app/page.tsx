@@ -58,6 +58,11 @@ const ScenarioAuthor = dynamic(() => import('@/components/ScenarioAuthor'), {
   loading: () => <div className="placeholder">Loading scenario author…</div>,
 });
 
+const MultiRunReplay = dynamic(() => import('@/components/MultiRunReplay'), {
+  ssr: false,
+  loading: () => <div className="placeholder">Loading multi-run replay…</div>,
+});
+
 export default function Home() {
   const [result, setResult] = useState<SimResult | null>(null);
   const [lastConfig, setLastConfig] = useState<LegacySimConfig | null>(null);
@@ -77,6 +82,8 @@ export default function Home() {
 
   // Warm the WASM module and resolve real-vs-mock on mount.
   useEffect(() => {
+    const requestedTab = new URL(window.location.href).searchParams.get('tab');
+    if (requestedTab === 'multirun') setActiveTab('multirun');
     warmUp().then(() => {
       setMock(isMockMode());
       setModeKnown(isResolved());
@@ -143,9 +150,15 @@ export default function Home() {
         </div>
       ),
     };
-    if (result.schema_version === 2) return [replayTab];
+    const multiRunTab: TabDef = {
+      id: 'multirun',
+      label: 'Multi-run Replay',
+      render: () => <MultiRunReplay primaryResult={result} mock={mock} />,
+    };
+    if (result.schema_version === 2) return [replayTab, multiRunTab];
     return [
       replayTab,
+      multiRunTab,
       {
         id: 'trajectory',
         label: 'Trajectory & Ground Track',
