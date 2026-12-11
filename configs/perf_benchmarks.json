@@ -1,0 +1,52 @@
+{
+  "benchmark_version": "2",
+  "description": "Reproducible trend workloads layered on the #150 native budget benchmark.",
+  "warning_percent": 20.0,
+  "workloads": [
+    {
+      "id": "native_single_3dof",
+      "runner": "native",
+      "config": "configs/homing_3dof.json",
+      "label": "homing_3dof",
+      "mode": "single",
+      "repeats": 5,
+      "iters": 80,
+      "warmup": 10,
+      "workers": 1
+    },
+    {
+      "id": "native_hifi_6dof",
+      "runner": "native",
+      "config": "configs/homing_6dof_hifi.json",
+      "label": "homing_6dof_hifi",
+      "mode": "single",
+      "repeats": 5,
+      "iters": 25,
+      "warmup": 5,
+      "workers": 1
+    },
+    {
+      "id": "native_monte_carlo",
+      "runner": "native",
+      "config": "configs/montecarlo.json",
+      "label": "montecarlo",
+      "mode": "monte-carlo",
+      "cases": 32,
+      "repeats": 5,
+      "iters": 1,
+      "warmup": 1,
+      "workers": 1
+    },
+    {
+      "id": "wasm_web_single_3dof",
+      "runner": "wasm",
+      "config": "configs/homing_3dof.json",
+      "label": "homing_3dof",
+      "mode": "single",
+      "repeats": 5,
+      "iters": 30,
+      "warmup": 5,
+      "workers": 1
+    }
+  ]
+}
