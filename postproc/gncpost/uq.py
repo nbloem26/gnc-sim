@@ -266,6 +266,38 @@ def saltelli_sample(
     return a, b, ab
 
 
+def sobol_indices_from_evaluations(
+    y_a: Sequence[float] | np.ndarray,
+    y_b: Sequence[float] | np.ndarray,
+    y_ab: Sequence[Sequence[float] | np.ndarray],
+    names: Sequence[str],
+) -> SobolResult:
+    """Compute Sobol indices from pre-evaluated Saltelli A, B, and AB matrices."""
+    ya = np.asarray(y_a, dtype=float)
+    yb = np.asarray(y_b, dtype=float)
+    yab = [np.asarray(values, dtype=float) for values in y_ab]
+    if ya.ndim != 1 or yb.ndim != 1 or ya.shape != yb.shape or ya.size == 0:
+        raise ValueError("y_a and y_b must be equal-length, non-empty vectors")
+    if len(yab) != len(names) or any(values.shape != ya.shape for values in yab):
+        raise ValueError("y_ab must contain one A/B vector per named input")
+    if not all(np.all(np.isfinite(values)) for values in [ya, yb, *yab]):
+        raise ValueError("Sobol model evaluations must be finite")
+
+    var = float(np.var(np.concatenate([ya, yb]), ddof=1))
+    d = len(names)
+    first = np.zeros(d)
+    total = np.zeros(d)
+    if var > 0.0:
+        for i in range(d):
+            first[i] = float(np.mean(yb * (yab[i] - ya))) / var
+            total[i] = float(np.mean((ya - yab[i]) ** 2)) / (2.0 * var)
+    return SobolResult(
+        names=list(names),
+        first_order=np.clip(first, 0.0, 1.0),
+        total_order=np.clip(total, 0.0, 1.0),
+    )
+
+
 def sobol_indices(
     model: Callable[[np.ndarray], np.ndarray],
     bounds: Sequence[tuple[float, float]],
@@ -292,24 +324,7 @@ def sobol_indices(
     yb = np.asarray(model(b), dtype=float)
     yab = [np.asarray(model(abi), dtype=float) for abi in ab]
 
-    # Pool A and B outputs for the total-variance estimate.
-    var = float(np.var(np.concatenate([ya, yb]), ddof=1))
-    d = len(bounds)
-    first = np.zeros(d)
-    total = np.zeros(d)
-    if var <= 0.0:
-        # Degenerate (constant) output: no input explains any variance.
-        return SobolResult(names=list(names), first_order=first, total_order=total)
-
-    for i in range(d):
-        first[i] = float(np.mean(yb * (yab[i] - ya))) / var
-        total[i] = float(np.mean((ya - yab[i]) ** 2)) / (2.0 * var)
-
-    return SobolResult(
-        names=list(names),
-        first_order=np.clip(first, 0.0, 1.0),
-        total_order=np.clip(total, 0.0, 1.0),
-    )
+    return sobol_indices_from_evaluations(ya, yb, yab, names)
 
 
 def ishigami(x: np.ndarray, a: float = 7.0, b: float = 0.1) -> np.ndarray:

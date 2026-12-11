@@ -1,0 +1,25 @@
+{
+  "schema_version": 1,
+  "name": "small-homing-grid",
+  "base_config": "../homing_3dof.json",
+  "method": "grid",
+  "parameters": [
+    {
+      "path": "vehicle.launch_speed",
+      "unit": "mps",
+      "bounds": [850.0, 950.0],
+      "levels": 3
+    },
+    {
+      "path": "guidance.nav_constant",
+      "bounds": [3.0, 5.0],
+      "levels": [3.0, 4.0, 5.0]
+    }
+  ],
+  "case_count": 9,
+  "seed": 202604,
+  "resource_limits": {
+    "max_cases": 100,
+    "max_workers": 2
+  }
+}
