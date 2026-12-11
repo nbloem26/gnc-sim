@@ -1,4 +1,4 @@
-import type { SimResult } from './types';
+import type { SimResult, SimSeed } from './types';
 
 export const OVERLAY_LIMIT = 4;
 
@@ -26,7 +26,7 @@ export interface RunProvenance {
   scenario?: string;
   model?: string;
   model_tier?: string | null;
-  seed?: number;
+  seed?: SimSeed;
   git_revision?: string;
   git_dirty?: boolean;
   git_version?: string;
