@@ -9,6 +9,8 @@
 
 export type ModelKind = '3dof' | '6dof';
 export type Integrator = 'euler' | 'rk2' | 'rk4';
+/** Exact uint64 master seed. Strings are required for values above Number.MAX_SAFE_INTEGER. */
+export type SimSeed = number | string;
 
 export interface OriginConfig {
   lat0_deg: number;
@@ -115,7 +117,7 @@ export interface LegacySimConfig {
   schema_version?: 1;
   scenario: string;
   model: ModelKind;
-  seed: number;
+  seed: SimSeed;
   dt: number;
   t_end: number;
   integrator: Integrator;
@@ -141,7 +143,7 @@ export interface EntitySimConfig {
   start_time_s: number;
   end_time_s: number;
   dt_s: number;
-  seed: number;
+  seed: SimSeed;
   origin: OriginConfig;
   environment?: Record<string, unknown>;
   entities: EntityConfig[];
@@ -245,7 +247,7 @@ export interface LegacySimResult {
   schema_version?: 1;
   scenario: string;
   model: ModelKind;
-  seed: number;
+  seed: SimSeed;
   dt: number;
   t_end: number;
   intercept: boolean;
@@ -264,7 +266,7 @@ export interface EntitySimResult {
   timestamps_s: number[];
   entities: EntityResult[];
   events: SimulationEvent[];
-  seed: number;
+  seed: SimSeed;
   git_sha: string;
   origin: OriginConfig;
   dt: number;
@@ -292,6 +294,23 @@ export interface ScenarioPreset {
 
 export interface ScenarioManifest {
   presets: ScenarioPreset[];
+}
+
+export interface MonteCarloCaseResult {
+  index: number;
+  seed: string;
+  miss_distance: number;
+  intercept_time: number;
+  intercept: boolean;
+}
+
+export interface MonteCarloBatchResult {
+  requested: number;
+  completed: number;
+  failed: number;
+  limit: number;
+  cases: MonteCarloCaseResult[];
+  error?: string;
 }
 
 /** Shape returned by the WASM entry on failure. */

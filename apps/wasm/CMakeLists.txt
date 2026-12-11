@@ -5,8 +5,13 @@ target_link_libraries(gncsim_wasm PRIVATE gncsim_core)
 
 set_target_properties(gncsim_wasm PROPERTIES OUTPUT_NAME "gncsim")
 
-# embind + ES6 module output + growable heap; exported runtime methods for JS glue.
+# embind + ES6 module output + growable heap; exported runtime methods for JS glue. Exceptions are
+# required in both the binding and pure core so invalid configs become explicit JSON errors rather
+# than a WASM trap.
+target_compile_options(gncsim_core PRIVATE "-fexceptions")
+target_compile_options(gncsim_wasm PRIVATE "-fexceptions")
 target_link_options(gncsim_wasm PRIVATE
+  "-fexceptions"
   "--bind"
   "-sMODULARIZE=1"
   "-sEXPORT_ES6=1"

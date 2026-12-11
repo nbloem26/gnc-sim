@@ -1,8 +1,10 @@
 // gnc-sim — SimResult serialization (see Serialize.hpp). Columnar JSON + CSV strings + manifest.
 #include "gncsim/core/Serialize.hpp"
 
+#include <cstdint>
 #include <nlohmann/json.hpp>
 #include <sstream>
+#include <string>
 #include <vector>
 
 namespace gncsim {
@@ -136,7 +138,8 @@ json metaObject(const SimResult& r) {
   m["schema_version"] = r.schema_version;
   m["scenario"] = r.scenario;
   m["model"] = r.model;
-  m["seed"] = r.seed;
+  constexpr std::uint64_t kMaxExactJsInteger = 9007199254740991ULL;
+  m["seed"] = r.seed <= kMaxExactJsInteger ? json(r.seed) : json(std::to_string(r.seed));
   m["dt"] = r.dt;
   m["t_end"] = r.t_end;
   m["intercept"] = r.intercept;

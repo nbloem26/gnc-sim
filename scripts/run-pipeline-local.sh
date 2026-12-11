@@ -72,6 +72,7 @@ if ! command -v emcc >/dev/null 2>&1; then
 fi
 ./scripts/build-wasm.sh
 node scripts/parity-check.mjs configs/homing_3dof.json
+node scripts/wasm-monte-carlo-check.mjs
 node scripts/determinism-guard.mjs
 cd web
 npm ci

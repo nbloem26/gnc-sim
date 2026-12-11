@@ -58,6 +58,7 @@ jobs:
       - name: Native-WASM parity + determinism guard
         run: |
           node scripts/parity-check.mjs configs/homing_3dof.json
+          node scripts/wasm-monte-carlo-check.mjs
           node scripts/determinism-guard.mjs
 
       - name: Python rigor + golden + V&V matrix

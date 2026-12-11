@@ -62,13 +62,16 @@ in consumers rather than be silently interpreted.
 ## 1. Input — config JSON (`configs/*.json`)
 
 Consumed by `loadConfigFromString()`. Missing keys fall back to documented defaults, so a minimal
-config is valid. Shape (defaults shown):
+config is valid. `seed` accepts legacy JSON integers and decimal-string uint64 values. Web callers
+must send values above `Number.MAX_SAFE_INTEGER` as strings because JSON numbers parsed by JavaScript
+may already be rounded. Result `seed` remains a JSON number for values through
+`Number.MAX_SAFE_INTEGER` and is a decimal string for larger uint64 values. Shape (defaults shown):
 
 ```jsonc
 {
   "scenario": "homing",
   "model": "3dof",                 // "3dof" | "6dof" | "6dof_hifi"  (hi-fi: issue #35)
-  "seed": 1,
+  "seed": 1,                       // uint64; decimal string is exact for browser values > 2^53
   "dt": 0.005,                      // integration step [s]
   "t_end": 60.0,                    // max sim time [s]
   "integrator": "rk4",             // "euler" | "rk2" | "rk4"
@@ -386,7 +389,37 @@ Run metadata + an echo of the input config:
 
 ### Monte Carlo batches
 `runs/<batch>/case_NNNN/` per case, plus `runs/<batch>/summary.csv` with one row per case:
-`case,seed,miss_distance,intercept_time,intercept`.
+`case,seed,miss_distance,intercept_time,intercept`. Floating-point outcome columns use
+round-trippable double precision so the native CSV and WASM result decode to the same values.
+
+The browser binding `run_monte_carlo(configJson) -> resultJson` is a bounded adapter over the same
+core runner. It returns:
+
+```jsonc
+{
+  "requested": 50,
+  "completed": 50,
+  "failed": 0,
+  "limit": 200,
+  "cases": [
+    {
+      "index": 0,
+      "seed": "18446744073709551614", // decimal string; preserves uint64_t exactly in JS
+      "miss_distance": 12.34,
+      "intercept_time": 8.9,
+      "intercept": false
+    }
+  ]
+  // "error": "..." is also present for invalid input, limit violations, or a core/WASM failure.
+}
+```
+
+Cases remain in plan/index order. Config `num_cases` must be non-negative. `N=0` is a successful
+single-run/empty-batch boundary: the native CLI performs a single run and the WASM batch returns an
+empty completed batch. Requests above the browser `limit` never execute a case. Errors report the attempted `requested` count, `completed`, `failed`,
+and an empty case array when no cases completed; callers must treat any error as a failure and,
+for non-negative requests, require `completed + failed == requested` rather than aggregating
+silently.
 
 ---
 

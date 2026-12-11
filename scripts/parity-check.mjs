@@ -3,9 +3,9 @@
 // proving the browser sim matches the validated native build. Usage:
 //   node scripts/parity-check.mjs configs/homing_3dof.json
 import { execFileSync } from 'node:child_process';
-import { readFileSync, writeFileSync, mkdtempSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { configToWasmJson } from '../web/lib/wasmConfig.mjs';
 
 const configPath = process.argv[2] ?? 'configs/homing_3dof.json';
 const TOL = 1e-6;
@@ -14,16 +14,26 @@ const TOL = 1e-6;
 // neutralize the batch (num_cases=0) so the native CLI runs the same single engagement as WASM.
 const cfg = JSON.parse(readFileSync(configPath, 'utf8'));
 if (cfg.monte_carlo) cfg.monte_carlo.num_cases = 0;
-const configText = JSON.stringify(cfg);
+// Exact uint64 regression: JS receives the web boundary as a decimal string, not a rounded number.
+cfg.seed = '9007199254740993';
+const configText = configToWasmJson(cfg);
+if (JSON.parse(configText).seed !== '9007199254740993') {
+  throw new Error('browser config serializer did not preserve the exact master seed');
+}
 
 // --- Native: run the CLI, read miss_distance from manifest.json ---
-const outDir = mkdtempSync(join(tmpdir(), 'gncsim-parity-'));
+const outDir = join(process.cwd(), 'runs', '.gncsim-parity');
+rmSync(outDir, { recursive: true, force: true });
+mkdirSync(outDir, { recursive: true });
 const normConfig = join(outDir, 'config.json');
 writeFileSync(normConfig, configText);
 execFileSync('./build-native/apps/cli/gncsim', ['--config', normConfig, '--out', outDir], {
   stdio: 'inherit',
 });
 const nativeManifest = JSON.parse(readFileSync(join(outDir, 'manifest.json'), 'utf8'));
+if (nativeManifest.seed !== '9007199254740993') {
+  throw new Error(`native manifest lost exact master seed: ${String(nativeManifest.seed)}`);
+}
 
 // --- WASM: load the Emscripten module, call run_sim with the same config ---
 // Pass the .wasm bytes directly so this works under Node's file:// loader (no fetch needed).
@@ -32,6 +42,9 @@ const { default: createGncSim } = await import('../web/public/wasm/gncsim.js');
 const mod = await createGncSim({ wasmBinary });
 const wasmResult = JSON.parse(mod.run_sim(configText));
 if (wasmResult.error) throw new Error('WASM run_sim error: ' + wasmResult.error);
+if (wasmResult.seed !== '9007199254740993') {
+  throw new Error(`WASM result lost exact master seed: ${String(wasmResult.seed)}`);
+}
 
 // --- Compare ---
 let maxDelta = 0;
@@ -101,3 +114,4 @@ if (nNative !== nWasm) {
 }
 if (!ok) process.exit(1);
 console.log('PARITY OK: native and WASM agree.');
+rmSync(outDir, { recursive: true, force: true });

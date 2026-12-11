@@ -30,6 +30,15 @@ A **native↔WASM parity check** (`scripts/parity-check.mjs`, run in CI) asserts
 bit-identical results for the same config + seed. Determinism comes from a seeded `std::mt19937_64`
 and fixed-step RK4 — the foundation of a *valid, repeatable* environment.
 
+The browser Monte Carlo entry (`run_monte_carlo`) is also core-owned. It accepts the normal
+simulation config, uses `num_cases` from `monte_carlo`, and returns ordered per-case seed, analytic
+CPA miss distance, intercept time, and intercept flag. The binding bounds this synchronous browser
+path to 200 cases and reports requested/completed/failed counts plus an explicit error for invalid
+input, WASM/core failures, or an over-limit request. `N=0` returns an empty completed batch. Native
+and WASM batch outcomes are checked by `scripts/wasm-monte-carlo-check.mjs` for exact ordered field
+parity. Mock mode without the WASM artifact cannot provide live Monte Carlo and labels any static
+figure as an illustrative baseline rather than a current-config result.
+
 ## Per-step pipeline (the GNC loop)
 
 `core/src/scenario/Runner.cpp`, each fixed `dt`:
