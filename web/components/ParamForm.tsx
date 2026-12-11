@@ -26,7 +26,7 @@ const DEFAULT_PRESET_ID = 'homing_3dof';
 interface FormState {
   model: ModelKind;
   integrator: Integrator;
-  seed: number;
+  seed: string;
   dt: number;
   t_end: number;
   launch_speed: number;
@@ -50,7 +50,7 @@ interface FormState {
 const DEFAULTS: FormState = {
   model: '3dof',
   integrator: 'rk4',
-  seed: 1,
+  seed: '1',
   dt: 0.005,
   t_end: 40.0,
   launch_speed: 900,
@@ -125,7 +125,7 @@ function presetToForm(cfg: LegacySimConfig): FormState {
   return {
     model: cfg.model ?? DEFAULTS.model,
     integrator: cfg.integrator ?? DEFAULTS.integrator,
-    seed: cfg.seed ?? DEFAULTS.seed,
+    seed: String(cfg.seed ?? DEFAULTS.seed),
     dt: cfg.dt ?? DEFAULTS.dt,
     t_end: cfg.t_end ?? DEFAULTS.t_end,
     launch_speed: cfg.vehicle?.launch_speed ?? DEFAULTS.launch_speed,
@@ -162,7 +162,7 @@ function buildConfig(f: FormState, base: LegacySimConfig | null): LegacySimConfi
   return {
     ...src,
     model: f.model,
-    seed: f.seed,
+    seed: BigInt(f.seed).toString(10),
     dt: f.dt,
     t_end: f.t_end,
     integrator: f.integrator,
@@ -261,13 +261,20 @@ export default function ParamForm({ onRun, running }: ParamFormProps) {
   function validate(): boolean {
     const errs: Partial<Record<keyof FormState, string>> = {};
     const numericKeys: NumKeys[] = [
-      'seed', 'dt', 't_end', 'launch_speed', 'launch_elevation_deg',
+      'dt', 't_end', 'launch_speed', 'launch_elevation_deg',
       'launch_azimuth_deg', 'mass0', 'nav_constant', 'max_accel',
       'tgt_x', 'tgt_y', 'tgt_z', 'tgt_vx', 'tgt_vy', 'tgt_vz',
       'los_white', 'los_bias', 'glint',
     ];
     for (const k of numericKeys) {
       if (!Number.isFinite(f[k] as number)) errs[k] = 'must be a number';
+    }
+    try {
+      if (!/^\d+$/.test(f.seed) || BigInt(f.seed) > 18446744073709551615n) {
+        errs.seed = 'must be an unsigned 64-bit integer';
+      }
+    } catch {
+      errs.seed = 'must be an unsigned 64-bit integer';
     }
     if (Number.isFinite(f.dt) && f.dt <= 0) errs.dt = 'must be > 0';
     if (Number.isFinite(f.t_end) && f.t_end <= 0) errs.t_end = 'must be > 0';
@@ -367,7 +374,21 @@ export default function ParamForm({ onRun, running }: ParamFormProps) {
           </select>
         </label>
         <div className="row2">
-          {numField('Seed', 'seed', '1')}
+          <label className="field">
+            <span>Seed</span>
+            <input
+              type="text"
+              inputMode="numeric"
+              value={f.seed}
+              onChange={(event) => {
+                const value = event.target.value;
+                setF((previous) => ({ ...previous, seed: value }));
+                setErrors((previous) => ({ ...previous, seed: undefined }));
+              }}
+              className={errors.seed ? 'invalid' : ''}
+            />
+            {errors.seed ? <small className="err">{errors.seed}</small> : null}
+          </label>
           {numField('dt', 'dt', '0.001', 's')}
         </div>
         {numField('t_end', 't_end', '1', 's')}

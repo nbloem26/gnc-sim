@@ -214,7 +214,7 @@ export default function Home() {
               className={`badge ${mock ? 'mock' : 'real'}`}
               title={
                 mock
-                  ? 'WASM artifact not present — showing a committed contract fixture'
+                  ? 'WASM unavailable — showing a committed contract fixture; Monte Carlo is not live'
                   : 'Running the C++ core compiled to WebAssembly in your browser'
               }
             >

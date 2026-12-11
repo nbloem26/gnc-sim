@@ -86,6 +86,35 @@ TEST(Config, ParsesAndDefaults) {
   EXPECT_DOUBLE_EQ(c.env.g0, 9.80665);
 }
 
+TEST(Config, SeedAcceptsExactDecimalStringAndLegacyNumber) {
+  const std::uint64_t expected = 18446744073709551614ULL;
+  const SimConfig decimal = loadConfigFromString(R"({"seed":"18446744073709551614"})");
+  const SimConfig numeric = loadConfigFromString(R"({"seed":18446744073709551614})");
+  const SimConfig legacy = loadConfigFromString(R"({"seed":9007199254740993})");
+
+  EXPECT_EQ(decimal.seed, expected);
+  EXPECT_EQ(numeric.seed, expected);
+  EXPECT_EQ(legacy.seed, 9007199254740993ULL);
+  EXPECT_THROW(loadConfigFromString(R"({"seed":"-1"})"), std::runtime_error);
+  EXPECT_THROW(loadConfigFromString(R"({"seed":"18446744073709551616"})"), std::runtime_error);
+  EXPECT_THROW(loadConfigFromString(R"({"seed":-1})"), std::runtime_error);
+}
+
+TEST(Config, MonteCarloCaseCountCannotWrapInt) {
+  EXPECT_THROW(loadConfigFromString(R"({"monte_carlo":{"num_cases":-1}})"), std::runtime_error);
+  EXPECT_EQ(loadConfigFromString(R"({"monte_carlo":{"num_cases":0}})").monte_carlo.num_cases, 0);
+  EXPECT_THROW(loadConfigFromString(R"({"monte_carlo":{"num_cases":4294967296}})"),
+               std::runtime_error);
+  EXPECT_THROW(loadConfigFromString(R"({"monte_carlo":{"num_cases":-4294967295}})"),
+               std::runtime_error);
+  EXPECT_THROW(loadConfigFromString(R"({"monte_carlo":{"num_cases":-4294967096}})"),
+               std::runtime_error);
+  EXPECT_THROW(loadConfigFromString(R"({"monte_carlo":{"num_cases":1.5}})"), std::runtime_error);
+  EXPECT_THROW(loadConfigFromString(R"({"monte_carlo":{"num_cases":"3"}})"), std::runtime_error);
+  EXPECT_EQ(loadConfigFromString(R"({"monte_carlo":{"num_cases":200}})").monte_carlo.num_cases,
+            200);
+}
+
 TEST(Config, SchemaVersionPolicy) {
   EXPECT_THROW(loadConfigFromString(R"({"schema_version":"1"})"), std::runtime_error);
   const SimConfig next =
@@ -156,6 +185,16 @@ TEST(MultiEntity, ParsesFixtureAndSerializes) {
   EXPECT_NE(csv.at("entities.csv").find("aircraft-1"), std::string::npos);
 }
 
+TEST(Serialize, UnsafeJsSeedIsDecimalString) {
+  SimResult r;
+  r.seed = 9007199254740993ULL;
+
+  const auto result = nlohmann::json::parse(toJsonString(r));
+  const auto manifest = nlohmann::json::parse(toManifestJson(r));
+  EXPECT_EQ(result["seed"], "9007199254740993");
+  EXPECT_EQ(manifest["seed"], "9007199254740993");
+}
+
 TEST(Serialize, JsonRoundTripAndCsv) {
   SimResult r;
   r.scenario = "homing";
@@ -178,6 +217,8 @@ TEST(Serialize, JsonRoundTripAndCsv) {
   auto parsed = nlohmann::json::parse(js);
   EXPECT_EQ(parsed["schema_version"].get<int>(), 1);
   EXPECT_EQ(parsed["scenario"], "homing");
+  EXPECT_TRUE(parsed["seed"].is_number_integer());
+  EXPECT_EQ(parsed["seed"].get<std::uint64_t>(), 123ULL);
   EXPECT_TRUE(parsed["intercept"].get<bool>());
   EXPECT_EQ(parsed["series"]["t"].size(), 2u);
   EXPECT_DOUBLE_EQ(parsed["series"]["veh_x"][1].get<double>(), 1.0);

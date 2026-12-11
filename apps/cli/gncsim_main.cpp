@@ -7,6 +7,7 @@
 #include <cstdlib>
 #include <fstream>
 #include <iostream>
+#include <limits>
 #include <memory>
 #include <mutex>
 #include <sstream>
@@ -56,7 +57,7 @@ std::string arg(int argc, char** argv, const std::string& key, const std::string
 // One row of a summary.csv / checkpoint: "case,seed,miss_distance,intercept_time,intercept".
 std::string formatCase(const gncsim::MonteCarloCase& c) {
   std::ostringstream row;
-  row.precision(9);
+  row.precision(std::numeric_limits<double>::max_digits10);
   row << c.index << ',' << c.seed << ',' << c.miss_distance << ',' << c.intercept_time << ','
       << (c.intercept ? 1 : 0);
   return row.str();
@@ -232,7 +233,7 @@ int main(int argc, char** argv) {
       // Always (re)write a complete, index-ordered summary.csv from the merged result so the file
       // is canonical regardless of completion order or a partial checkpoint.
       std::ostringstream summary;
-      summary.precision(9);
+      summary.precision(std::numeric_limits<double>::max_digits10);
       summary << header;
       int hits = 0;
       for (const auto& c : cases) {

@@ -1,7 +1,10 @@
 // gnc-sim — JSON parsing for SimConfig. Tolerant: any missing key keeps the struct default.
 #include "gncsim/core/Config.hpp"
 
+#include <charconv>
 #include <cmath>
+#include <cstdint>
+#include <limits>
 #include <nlohmann/json.hpp>
 #include <stdexcept>
 #include <unordered_set>
@@ -19,6 +22,51 @@ T get_or(const json& j, const char* key, const T& fallback) {
     return j.at(key).get<T>();
   }
   return fallback;
+}
+
+int get_int_case_count(const json& j, const int fallback) {
+  if (!j.is_object() || !j.contains("num_cases") || j.at("num_cases").is_null()) return fallback;
+  const json& raw = j.at("num_cases");
+  std::int64_t value = 0;
+  if (raw.is_number_unsigned()) {
+    const auto unsigned_value = raw.get<std::uint64_t>();
+    if (unsigned_value > static_cast<std::uint64_t>(std::numeric_limits<std::int64_t>::max())) {
+      throw std::runtime_error("monte_carlo.num_cases is outside the signed 64-bit range");
+    }
+    value = static_cast<std::int64_t>(unsigned_value);
+  } else if (raw.is_number_integer()) {
+    value = raw.get<std::int64_t>();
+  } else {
+    throw std::runtime_error("monte_carlo.num_cases must be an integer");
+  }
+  if (value < 0) {
+    throw std::runtime_error("monte_carlo.num_cases must be non-negative");
+  }
+  if (value > std::numeric_limits<int>::max()) {
+    throw std::runtime_error("monte_carlo.num_cases is outside the supported integer range");
+  }
+  return static_cast<int>(value);
+}
+
+std::uint64_t get_seed(const json& j, const std::uint64_t fallback) {
+  if (!j.is_object() || !j.contains("seed") || j.at("seed").is_null()) return fallback;
+  const json& seed = j.at("seed");
+  if (seed.is_number_unsigned()) return seed.get<std::uint64_t>();
+  if (seed.is_number_integer()) {
+    const auto signed_seed = seed.get<std::int64_t>();
+    if (signed_seed < 0) throw std::runtime_error("seed must be a non-negative uint64 integer");
+    return static_cast<std::uint64_t>(signed_seed);
+  }
+  if (seed.is_string()) {
+    const std::string text = seed.get<std::string>();
+    std::uint64_t value = 0;
+    const auto parsed = std::from_chars(text.data(), text.data() + text.size(), value);
+    if (text.empty() || parsed.ec != std::errc{} || parsed.ptr != text.data() + text.size()) {
+      throw std::runtime_error("seed string must contain an unsigned decimal uint64 integer");
+    }
+    return value;
+  }
+  throw std::runtime_error("seed must be a non-negative uint64 integer or decimal string");
 }
 
 Vector3 get_vec(const json& j, const char* key, const Vector3& fallback) {
@@ -77,7 +125,7 @@ SimConfig loadConfigFromString(const std::string& json_text) {
   c.start_time_s = get_or<double>(j, "start_time_s", c.start_time_s);
   c.scenario = get_or<std::string>(j, "scenario", c.scenario);
   c.model = get_or<std::string>(j, "model", c.model);
-  c.seed = get_or<std::uint64_t>(j, "seed", c.seed);
+  c.seed = get_seed(j, c.seed);
   c.dt = get_or<double>(j, "dt_s", get_or<double>(j, "dt", c.dt));
   c.t_end = get_or<double>(j, "end_time_s", get_or<double>(j, "t_end", c.t_end));
   c.integrator = parseIntegrator(get_or<std::string>(j, "integrator", "rk4"));
@@ -608,7 +656,7 @@ SimConfig loadConfigFromString(const std::string& json_text) {
 
   if (j.contains("monte_carlo")) {
     const auto& m = j["monte_carlo"];
-    c.monte_carlo.num_cases = get_or<int>(m, "num_cases", c.monte_carlo.num_cases);
+    c.monte_carlo.num_cases = get_int_case_count(m, c.monte_carlo.num_cases);
     c.monte_carlo.launch_speed_sigma =
         get_or<double>(m, "launch_speed_sigma", c.monte_carlo.launch_speed_sigma);
     c.monte_carlo.launch_elevation_sigma_deg =

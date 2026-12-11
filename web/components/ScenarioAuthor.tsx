@@ -995,10 +995,17 @@ function MixedScenarioEditor({
             onChange={(event) => onConfigChange((previous) => ({ ...previous, scenario_id: event.target.value }))}
           />
         </label>
-        <Num label="Seed" value={config.seed} onChange={(raw) => {
-          const value = Number(raw);
-          if (Number.isInteger(value) && value >= 0) onConfigChange((previous) => ({ ...previous, seed: value }));
-        }} />
+        <label className="field">
+          <span>Seed</span>
+          <input
+            type="text"
+            inputMode="numeric"
+            value={String(config.seed)}
+            onChange={(event) =>
+              onConfigChange((previous) => ({ ...previous, seed: event.target.value }))
+            }
+          />
+        </label>
         <Num label="Start" unit="s" value={config.start_time_s ?? 0} onChange={(raw) => setConfigNumber('start_time_s', raw)} />
         <Num label="End" unit="s" value={config.end_time_s ?? 0} onChange={(raw) => setConfigNumber('end_time_s', raw)} />
         <Num label="Step" unit="s" value={config.dt_s ?? 0} onChange={(raw) => setConfigNumber('dt_s', raw)} />

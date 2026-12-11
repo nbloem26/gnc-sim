@@ -241,7 +241,19 @@ export function validateScenarioConfig(config: unknown): string[] {
     if (origin.lat0_deg < -90 || origin.lat0_deg > 90) errors.push('origin lat0_deg must be within [-90, 90]');
     if (origin.lon0_deg < -180 || origin.lon0_deg > 180) errors.push('origin lon0_deg must be within [-180, 180]');
   }
-  if (!Number.isInteger(c.seed) || (c.seed as number) < 0) errors.push('seed must be a non-negative integer');
+  const rawSeed = c.seed;
+  const seedIsValid =
+    (typeof rawSeed === 'number' && Number.isSafeInteger(rawSeed) && rawSeed >= 0) ||
+    (typeof rawSeed === 'string' &&
+      /^\d+$/.test(rawSeed) &&
+      (() => {
+        try {
+          return BigInt(rawSeed) <= 18446744073709551615n;
+        } catch {
+          return false;
+        }
+      })());
+  if (!seedIsValid) errors.push('seed must be an unsigned 64-bit integer');
   const start = finite(c.start_time_s) ? c.start_time_s : 0;
   const end = finite(c.end_time_s) ? c.end_time_s : NaN;
   const dt = finite(c.dt_s) ? c.dt_s : NaN;
