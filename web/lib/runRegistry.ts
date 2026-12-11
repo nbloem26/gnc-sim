@@ -1,4 +1,5 @@
 import type { ReplayRun, RunProvenance } from './multiRun';
+import type { SimSeed } from './types';
 import { makeReplayRun, stableRunId } from './multiRun';
 
 const DATABASE = 'gncsim-local-runs';
@@ -16,7 +17,7 @@ interface StoredRun {
   scenario?: string;
   model?: string;
   model_tier?: string | null;
-  seed?: number;
+  seed?: SimSeed;
   config_hash?: string;
   git_revision?: string;
   git_dirty?: boolean;
@@ -50,7 +51,7 @@ export interface RegistryRunMetadata {
   scenario: string;
   model: string;
   model_tier: string | null;
-  seed: number;
+  seed: SimSeed;
   config_hash: string;
   git_revision: string;
   git_dirty: boolean;
@@ -119,7 +120,7 @@ export function resolveRegistryExport(
       || typeof runValue.scenario !== 'string'
       || typeof runValue.model !== 'string'
       || (typeof runValue.model_tier !== 'string' && runValue.model_tier !== null)
-      || typeof runValue.seed !== 'number'
+      || (typeof runValue.seed !== 'number' && typeof runValue.seed !== 'string')
       || typeof runValue.config_hash !== 'string'
       || typeof runValue.git_revision !== 'string'
       || typeof runValue.git_dirty !== 'boolean'

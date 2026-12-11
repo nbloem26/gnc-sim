@@ -97,7 +97,7 @@ test('RunDB-shaped transport resolves inline payloads and retains diagnostics', 
   const document = {
     schema_version: 2,
     runs: [
-      metadata(3),
+      metadata(3, { seed: '9007199254740993' }),
       metadata(2, { artifacts: [{ artifact_id: 2, run_id: 2, kind: 'result', path: 'missing.json', sha256: null, size_bytes: null }] }),
       metadata(1, { artifacts: [{ artifact_id: 1, run_id: 1, kind: 'result', path: 'bad.json', sha256: null, size_bytes: null, payload: { schema_version: 99 } }] }),
     ],
@@ -110,6 +110,7 @@ test('RunDB-shaped transport resolves inline payloads and retains diagnostics', 
   assert.equal(resolved.diagnostics.length, 2);
   assert.deepEqual(resolved.diagnostics.map((entry) => entry.availability), ['missing', 'corrupt']);
   assert.equal(resolved.runs[0].provenance.run_id, 3);
+  assert.equal(resolved.runs[0].provenance.seed, '9007199254740993');
   assert.equal(resolved.runs[0].provenance.imported_at, importTime);
   assert.notEqual(resolved.runs[0].provenance.imported_at, resolved.runs[0].provenance.completed_utc);
   assert.equal(resolved.runs[0].provenance.experiment_id, null);
