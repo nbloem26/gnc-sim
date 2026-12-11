@@ -2,8 +2,9 @@
 
 import { useEffect, useMemo, useState } from 'react';
 import dynamic from 'next/dynamic';
-import type { SimConfig, SimResult } from '@/lib/types';
+import type { LegacySimConfig, SimConfig, SimResult } from '@/lib/types';
 import { runSim, isMockMode, isResolved, warmUp } from '@/lib/wasmRunner';
+import { replayStartTime_s, visibleEntityIds } from '@/lib/replayState';
 import ParamForm from '@/components/ParamForm';
 import Tabs, { type TabDef } from '@/components/Tabs';
 import TrajectoryPlot from '@/components/TrajectoryPlot';
@@ -59,13 +60,15 @@ const ScenarioAuthor = dynamic(() => import('@/components/ScenarioAuthor'), {
 
 export default function Home() {
   const [result, setResult] = useState<SimResult | null>(null);
-  const [lastConfig, setLastConfig] = useState<SimConfig | null>(null);
+  const [lastConfig, setLastConfig] = useState<LegacySimConfig | null>(null);
   const [running, setRunning] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [mock, setMock] = useState(false);
   const [modeKnown, setModeKnown] = useState(false);
   const [activeTab, setActiveTab] = useState('trajectory');
-  const [replayTime, setReplayTime] = useState(0);
+  const [replayTime_s, setReplayTime_s] = useState(0);
+  const [replayPlaying, setReplayPlaying] = useState(false);
+  const [replayVisibleIds, setReplayVisibleIds] = useState<Set<string>>(new Set());
   // Top-level surface: the engagement Simulator, interactive Studios, or the
   // globe-based scenario Author (issue #120).
   const [area, setArea] = useState<'simulator' | 'studios' | 'author'>(
@@ -84,16 +87,24 @@ export default function Home() {
   // results/tabs render, then fire the normal run flow.
   async function handleRunAuthored(config: SimConfig) {
     setArea('simulator');
+    setReplayPlaying(false);
+    setReplayTime_s(0);
     await handleRun(config);
+    setActiveTab('replay');
   }
 
   async function handleRun(config: SimConfig) {
     setRunning(true);
     setError(null);
     try {
-      const r = await runSim(config);
+      const r = config.schema_version === 2
+        ? await runSim(config)
+        : await runSim(config);
       setResult(r);
-      setLastConfig(config);
+      setLastConfig(config.schema_version === 2 ? null : config);
+      setReplayTime_s(replayStartTime_s(r));
+      setReplayPlaying(false);
+      setReplayVisibleIds(visibleEntityIds(r));
       setMock(isMockMode());
       setModeKnown(true);
     } catch (e) {
@@ -109,17 +120,32 @@ export default function Home() {
   // readback storm + setTimeout-handler violation).
   const tabs = useMemo<TabDef[]>(() => {
     if (!result) return [];
+    const replayTab: TabDef = {
+      id: 'replay',
+      label: 'Heterogeneous Replay',
+      render: () => (
+        <div>
+          <ReplayControls
+            result={result}
+            time_s={replayTime_s}
+            playing={replayPlaying}
+            visibleIds={replayVisibleIds}
+            onTimeChange={setReplayTime_s}
+            onPlayingChange={setReplayPlaying}
+            onVisibleIdsChange={setReplayVisibleIds}
+          />
+          <CesiumGlobe
+            result={result}
+            time_s={replayTime_s}
+            playing={replayPlaying}
+            visibleIds={replayVisibleIds}
+          />
+        </div>
+      ),
+    };
+    if (result.schema_version === 2) return [replayTab];
     return [
-      {
-        id: 'replay',
-        label: 'Heterogeneous Replay',
-        render: () => (
-          <div>
-            <ReplayControls result={result} time_s={replayTime} onTimeChange={setReplayTime} />
-            <CesiumGlobe result={result} />
-          </div>
-        ),
-      },
+      replayTab,
       {
         id: 'trajectory',
         label: 'Trajectory & Ground Track',
@@ -174,7 +200,7 @@ export default function Home() {
         render: () => <ValidationFigures />,
       },
     ];
-  }, [result, lastConfig, mock]);
+  }, [result, lastConfig, mock, replayTime_s, replayPlaying, replayVisibleIds]);
 
   return (
     <>
@@ -188,7 +214,7 @@ export default function Home() {
               className={`badge ${mock ? 'mock' : 'real'}`}
               title={
                 mock
-                  ? 'WASM artifact not present — showing committed sample_result.json'
+                  ? 'WASM artifact not present — showing a committed contract fixture'
                   : 'Running the C++ core compiled to WebAssembly in your browser'
               }
             >
@@ -266,32 +292,26 @@ export default function Home() {
           ) : (
             <>
               <div className="card">
-                <div className="headline">
-                  <div className="hstat">
-                    <span className="k">Status</span>
-                    <span className={`v ${result.intercept ? 'hit' : 'nohit'}`}>
-                      {result.intercept ? 'INTERCEPT' : 'MISS'}
-                    </span>
+                {result.schema_version === 2 ? (
+                  <div className="headline">
+                    <div className="hstat"><span className="k">Status</span><span className="v">COMPLETE</span></div>
+                    <div className="hstat"><span className="k">Entities</span><span className="v">{result.entities.length}</span></div>
+                    <div className="hstat"><span className="k">Scenario</span><span className="v">{result.scenario_id}</span></div>
+                    <div className="hstat"><span className="k">Seed</span><span className="v">{result.seed}</span></div>
                   </div>
-                  <div className="hstat">
-                    <span className="k">Miss distance</span>
-                    <span className="v">{result.miss_distance.toFixed(2)} m</span>
+                ) : (
+                  <div className="headline">
+                    <div className="hstat">
+                      <span className="k">Status</span>
+                      <span className={`v ${result.intercept ? 'hit' : 'nohit'}`}>
+                        {result.intercept ? 'INTERCEPT' : 'MISS'}
+                      </span>
+                    </div>
+                    <div className="hstat"><span className="k">Miss distance</span><span className="v">{result.miss_distance.toFixed(2)} m</span></div>
+                    <div className="hstat"><span className="k">Intercept time</span><span className="v">{Number.isFinite(result.intercept_time) ? `${result.intercept_time.toFixed(2)} s` : '—'}</span></div>
+                    <div className="hstat"><span className="k">Model · seed</span><span className="v">{result.model} · {result.seed}</span></div>
                   </div>
-                  <div className="hstat">
-                    <span className="k">Intercept time</span>
-                    <span className="v">
-                      {Number.isFinite(result.intercept_time)
-                        ? `${result.intercept_time.toFixed(2)} s`
-                        : '—'}
-                    </span>
-                  </div>
-                  <div className="hstat">
-                    <span className="k">Model · seed</span>
-                    <span className="v">
-                      {result.model} · {result.seed}
-                    </span>
-                  </div>
-                </div>
+                )}
               </div>
 
               <div className="card">

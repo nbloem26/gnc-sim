@@ -1,5 +1,6 @@
 #pragma once
 
+#include <array>
 #include <cstdint>
 #include <string>
 #include <vector>
@@ -26,6 +27,27 @@ struct EntityRuntimeState {
   double desired_speed_mps = -1.0;
   double desired_heading_rad = -1.0;
   double desired_fpa_rad = -1.0;
+  double desired_accel_e_mps2 = 0.0;
+  double desired_accel_n_mps2 = 0.0;
+  double desired_accel_up_mps2 = 0.0;
+  double roll_rad = 0.0;
+  double pitch_rad = 0.0;
+  double yaw_rad = 0.0;
+
+  // Generic rigid-body state shared by aircraft and rotorcraft entities.
+  Quaternion attitude;
+  Vector3 angular_velocity_radps;
+  double mass_kg = 1.0;
+  double mach = 0.0;
+  double roll_deflection_rad = 0.0;
+  double pitch_deflection_rad = 0.0;
+  double yaw_deflection_rad = 0.0;
+  double roll_command_rad = 0.0;
+  double pitch_command_rad = 0.0;
+  double yaw_command_rad = 0.0;
+  std::array<double, 4> rotor_thrust_n = {};
+  double total_thrust_n = 0.0;
+
   // Internal inertial state for spacecraft. ENU telemetry is derived from this state.
   Vector3 position_eci_m;
   Vector3 velocity_eci_mps;

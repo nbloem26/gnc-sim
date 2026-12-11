@@ -85,7 +85,34 @@ export interface MonteCarloConfig {
   target_pos_sigma: number;
 }
 
-export interface SimConfig {
+export interface EntityInitialConfig {
+  archetype?: string;
+  position_m: [number, number, number];
+  velocity_mps: [number, number, number];
+  heading_rad?: number;
+  flight_path_angle_rad?: number;
+  desired_speed_mps?: number;
+  desired_heading_rad?: number;
+  desired_fpa_rad?: number;
+  wheelbase_m?: number;
+  max_steering_rad?: number;
+  max_speed_mps?: number;
+  max_accel_mps2?: number;
+  max_turn_radps?: number;
+  current_east_mps?: number;
+  current_north_mps?: number;
+  waypoints_m?: [number, number, number][];
+}
+
+export interface EntityConfig {
+  entity_id: string;
+  kind: 'aircraft' | 'ground_vehicle' | 'surface_vessel' | 'spacecraft' | 'test';
+  model: string;
+  initial: EntityInitialConfig;
+}
+
+export interface LegacySimConfig {
+  schema_version?: 1;
   scenario: string;
   model: ModelKind;
   seed: number;
@@ -101,14 +128,29 @@ export interface SimConfig {
   sensors: SensorsConfig;
   target: TargetConfig;
   monte_carlo?: MonteCarloConfig;
-  // Opt-in subsystem blocks carried verbatim from the canonical configs/*.json
-  // presets (EKF nav, multi-sensor fusion, decoy discrimination, launch cueing).
-  // The web form does not edit these; they pass straight through to the core.
-  schema_version?: number;
   nav?: Record<string, unknown>;
   trackers?: Record<string, unknown>;
   decoys?: Record<string, unknown>;
   cueing?: Record<string, unknown>;
+}
+
+export interface EntitySimConfig {
+  schema_version: 2;
+  scenario_id: string;
+  frame: 'enu-wgs84';
+  start_time_s: number;
+  end_time_s: number;
+  dt_s: number;
+  seed: number;
+  origin: OriginConfig;
+  environment?: Record<string, unknown>;
+  entities: EntityConfig[];
+}
+
+export type SimConfig = LegacySimConfig | EntitySimConfig;
+
+export function isEntityConfig(config: SimConfig): config is EntitySimConfig {
+  return config.schema_version === 2;
 }
 
 // ----------------------------------------------------------------------------
@@ -133,7 +175,7 @@ export interface SimulationEvent {
 
 export interface EntityResult {
   entity_id: string;
-  kind: 'aircraft' | 'ground_vehicle' | 'surface_vessel' | 'spacecraft';
+  kind: 'aircraft' | 'rotorcraft' | 'ground_vehicle' | 'surface_vessel' | 'spacecraft';
   model: string;
   start_index: number;
   terminal: EntityTerminalState | null;
@@ -198,14 +240,9 @@ export interface SimSeries {
   discrim_margin?: number[];
 }
 
-/** Result contract version. Missing on legacy JSON is interpreted as result schema version 1. */
-export interface SimResult {
-  schema_version?: number;
-  scenario_id?: string;
-  frame?: string;
-  timestamps_s?: number[];
-  entities?: EntityResult[];
-  events?: SimulationEvent[];
+/** Legacy result contract. Missing schema_version is interpreted as version 1. */
+export interface LegacySimResult {
+  schema_version?: 1;
   scenario: string;
   model: ModelKind;
   seed: number;
@@ -214,11 +251,30 @@ export interface SimResult {
   intercept: boolean;
   miss_distance: number;
   intercept_time: number;
-  /** Interceptor cue/launch time [s]. `0` on the default launch-at-t=0 path. */
   launch_time?: number;
   git_sha: string;
   origin: OriginConfig;
   series: SimSeries;
+}
+
+export interface EntitySimResult {
+  schema_version: 2;
+  scenario_id: string;
+  frame: 'enu-wgs84';
+  timestamps_s: number[];
+  entities: EntityResult[];
+  events: SimulationEvent[];
+  seed: number;
+  git_sha: string;
+  origin: OriginConfig;
+  dt: number;
+  t_end: number;
+}
+
+export type SimResult = LegacySimResult | EntitySimResult;
+
+export function isEntityResult(result: SimResult): result is EntitySimResult {
+  return result.schema_version === 2;
 }
 
 // ----------------------------------------------------------------------------
@@ -230,6 +286,8 @@ export interface ScenarioPreset {
   file: string;
   label: string;
   description: string;
+  schema_version?: number;
+  surface?: 'simulator' | 'author';
 }
 
 export interface ScenarioManifest {

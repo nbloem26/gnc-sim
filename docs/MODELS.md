@@ -21,6 +21,7 @@ Models are selected from the config (see [DATA_CONTRACT.md](DATA_CONTRACT.md)):
 | Tracking | `trackers.association.mode` | `none`, `jpda` |
 | Environment | `env.frame` | `flat`, `round` |
 | Threat | `target.maneuver` | `constant`, `weave`, `icbm`, `hgv`, `rv_penaids` |
+| Entity | `entities[].model` | `fixed_wing_3dof`, `fixed_wing_6dof`, `quadrotor_6dof`, `kinematic_bicycle`, `surface_vessel_kinematic`, `stationary_test`, `constant_velocity_test` |
 
 > **Adding a model?** You must also add its page here **and** a row to the
 > [V&V matrix](VNV_MATRIX.md) (see `AGENTS.md` → *Adding a model*). The consistency test
@@ -155,19 +156,37 @@ Models are selected from the config (see [DATA_CONTRACT.md](DATA_CONTRACT.md)):
 
 ---
 
-## Kinematic surface-vessel entities
+## Kinematic entities
 
-`surface_vessel_kinematic` is a bounded geographic/kinematic boat model. Vessel speed is treated
+### `surface_vessel_kinematic` — Bounded kinematic vessel
+
+**Assumptions.** This is a bounded geographic/kinematic boat model. Vessel speed is treated
 along its heading; heading advances at a maximum turn rate; optional constant east/north current is
-added to ground velocity. It does not model waves, wind, hydrodynamic forces, hull design, CFD, or
-sea states. Generic parameter sets are configurable rather than named-vessel replicas.
+added to ground velocity.
 
-Evidence: `tests/surface_vessel_test.cpp`.
+**Governing equations.**
 
-## Kinematic bicycle ground vehicles
+- `x_dot = v cos(heading) + current_east`, `y_dot = v sin(heading) + current_north`
+- `heading_dot = clamp(delta_heading, -max_turn, max_turn)`
 
-`kinematic_bicycle` is a low-order, no-tire-dynamics road/path model in ENU. It advances position
-using rear-axle speed and bicycle yaw rate:
+**Validity envelope:** constant depth/sea level, flat ENU motion, bounded speed and turn rate,
+and constant east/north current. **Unsupported:** waves, wind loads, sea states, hydrodynamic or
+hull forces, maneuver coupling, collision/grounding, and named-vessel replication.
+
+**Independent benchmark and tolerance:** straight motion, 0.25 rad/s turn saturation, and
+1.5/-0.5 m/s current advection in `tests/surface_vessel_test.cpp`; analytic position/heading checks
+use `1e-12` absolute tolerance.
+
+**References.** Analytic constant-heading and constant-turn kinematics in the C++ benchmark.
+
+**Evidence:** `tests/surface_vessel_test.cpp` and the `entity_lifecycle` fast-tier fixture.
+
+### `kinematic_bicycle` — Kinematic bicycle ground vehicle
+
+**Assumptions.** This is a low-order, no-tire-dynamics road/path model in ENU. It advances position
+using rear-axle speed and bicycle yaw rate.
+
+**Governing equations.**
 
 - `x_dot = v cos(heading)`
 - `y_dot = v sin(heading)`
@@ -177,13 +196,22 @@ The default parameters are 2.7 m wheelbase, 0.60 rad steering limit, 35 m/s spee
 3 m/s² acceleration limit. Initial `waypoints_m` may be supplied as an ordered local 3-vector sequence;
 the first version validates and preserves the route but does not perform network routing or silently
 teleport around unsupported geometry. Reverse motion is supported numerically by negative speed.
-Traffic rules, collisions, tire forces, and GIS ingestion are out of scope.
 
-Evidence: `tests/kinematic_bicycle_test.cpp`.
+**Validity envelope:** planar ENU, low-order no-slip representation, bounded steering/speed, and
+constant model parameters. **Unsupported:** tire slip, suspension, roll/pitch, drivetrain dynamics,
+traffic rules, collisions, road friction, network routing, and GIS ingestion.
 
-## Fixed-wing kinematic 3DOF entities
+**Independent benchmark and tolerance:** straight motion and constant-radius turning use the analytic
+rear-axle equations with `1e-12` absolute tolerance; steering/speed acceleration saturation is also
+checked deterministically in `tests/kinematic_bicycle_test.cpp`.
 
-`fixed_wing_3dof` is a deliberately low-order kinematic model. It advances position in ENU using
+**References.** The standard kinematic bicycle model and analytic constant-radius equations.
+
+**Evidence:** `tests/kinematic_bicycle_test.cpp` and the `entity_lifecycle` fast-tier fixture.
+
+### `fixed_wing_3dof` — Kinematic 3DOF fixed-wing entity
+
+**Assumptions.** This is a deliberately low-order kinematic model. It advances position in ENU using
 speed, heading, and flight-path angle; it has no aerodynamic forces, stall, propulsion, or energy
 model. Archetypes are illustrative parameter sets:
 
@@ -192,46 +220,188 @@ model. Archetypes are illustrative parameter sets:
 - `small_uav`: 12–55 m/s, 3 m/s² acceleration, 0.60 rad/s turn, 0.35 rad/s climb.
 
 Command inputs are speed, heading, and flight-path-angle targets; speed/turn/climb saturation is
-applied. Altitude ≤0 is `ground_impact`. Validity excludes stall, atmospheric energy, takeoff,
-landing dynamics, and named-aircraft replication.
+applied. Governing kinematics are:
 
-Evidence: `tests/fixed_wing_test.cpp` and `configs/entity_lifecycle.json`.
+- `v_dot = clamp(desired_speed - speed, -accel_limit*dt, accel_limit*dt)`, advanced in fixed steps
+- `heading_dot = clamp(desired_heading - heading, -turn_limit*dt, turn_limit*dt) / dt`
+- `fpa_dot = clamp(desired_fpa - fpa, -climb_limit*dt, climb_limit*dt) / dt`
+- `position_dot = v*[cos(fpa) cos(heading), cos(fpa) sin(heading), sin(fpa)]`
 
-## Two-body spacecraft entities
+**Validity envelope:** generic transport/trainer/small-UAV archetypes, 3DOF ENU kinematics, command
+saturation, fixed-step replay, and altitude above ground. Altitude ≤0 is `ground_impact`.
+**Unsupported:** stall, aerodynamics, propulsion/energy, winds, takeoff/landing dynamics, attitude,
+control-system transients, and named-aircraft replication.
 
-`two_body` propagates spacecraft in an Earth-centred inertial (ECI) frame using the point-mass
-central-gravity acceleration `a = -GM r / |r|^3`, integrated by deterministic fixed-step classical
-RK4. Schema-v2 configuration requires an explicit `eci_position_m` and `eci_velocity_mps` pair and
-the `spacecraft` entity kind. An ENU initial pair is not accepted for `two_body`, avoiding an
-ambiguous origin/epoch interpretation; playback telemetry remains ENU.
+**Independent benchmark and tolerance:** straight motion and turn/speed/FPA saturation use analytic
+or bound checks in `tests/fixed_wing_test.cpp`; continuous position/heading values use `1e-9`
+absolute tolerance.
 
-Telemetry is converted back to ENU at each state time. Time `t` is scenario-epoch seconds, with
-`theta = omega_earth * t` and ECI/ECEF coincident at `t=0`; the convention is not tied to UTC or a
-realization of J2000 and includes no leap-second, polar-motion, or nutation conversion. Converting
-velocity to the rotating Earth-fixed frame applies
-`v_ecef = Rz(-theta) (v_eci - omega_earth x r_eci)`. There is no J2, drag,
-third body, thrust, attitude, relativity, ephemeris, or conjunction model.
+**References.** Standard 3DOF local-ENU kinematic propagation.
 
-Validation covers a full period of a 7,000 km-radius circular orbit and propagation from perigee to
-apogee of an ellipse with 7,000/9,000 km apsis radii, at RK4 steps of 1–10 seconds. Circular position
-is checked to 5 m, elliptical apsides to 50 m, radius drift to 20 m, and relative specific-energy
-drift to `1e-5`; angular-momentum drift is checked to 0.2 m²/s. This is a replay-scale model, not an
-operational orbit propagator. Accuracy degrades for coarser steps, close approaches to Earth, long
-durations, or scenarios requiring the omitted perturbations.
+**Evidence:** `tests/fixed_wing_test.cpp` and `configs/entity_lifecycle.json`.
 
-Evidence: `tests/two_body_orbit_test.cpp` and `configs/spacecraft_two_body.json`.
+### `fixed_wing_6dof` — Generic rigid-body fixed wing
+
+- **Assumptions.** Full 6DOF translational/rotational rigid-body equations on flat ENU Earth use a
+  USSA76 atmosphere sample and constant gravity. The reusable hi-fi inertia integrator supplies
+  gyroscopic coupling; interceptor force/moment state and presets remain separate. Aerodynamics
+  use constant-`Cd` drag, signed body-axis angle of attack, and lift perpendicular to both relative
+  velocity and the banked body wing axis. Thus aileron-induced bank rotates the lift vector and
+  produces lateral turn acceleration. Pitch/yaw moment components are reused from the hi-fi aero
+  model. Aileron, elevator, and rudder inputs act through a first-order actuator with independent realized state,
+  mechanical travel, and rate limits. No flight-control law is supplied.
+- **Governing equations.** Translational force balance uses `m*d(v)/dt = F_aero + F_thrust +
+  m*g`; rotational motion follows `I*d(omega)/dt = M - omega x (I*omega)`, with attitude advanced
+  by a unit quaternion. First-order actuator states are integrated subject to rate and travel limits.
+- **Archetypes/provenance.** `generic_transport` and `generic_trainer` are conceptual, internally
+  consistent engineering archetypes authored for model V&V, not replicas or certified aircraft
+  data. Values are illustrative SI mass, inertia, geometry, polar, damping, thrust, and actuator
+  parameters and are fully overridable by configuration. Named-aircraft replication requires
+  independently reviewed source data; no public provenance is claimed for these two sets.
+- **Trim/initial state.** `levelTrim` solves vertical force balance (weight = lift + the vertical
+  component of body-axis thrust) and horizontal force balance, then computes the elevator deflection
+  that cancels the static pitching moment. Initial attitude is constructed from velocity heading,
+  flight-path angle, and the explicit `angle_of_attack_rad`; positive AoA means nose above the
+  velocity vector. The reference preset is this 1,000 m level-trim state. Supported initialization
+  is positive altitude, non-vertical velocity, and speed/AoA inside the configured envelope.
+- **Validity envelope:** Subsonic/low-angle operation (`|alpha| <= 0.30 rad`) and positive altitude.
+  **Unsupported:** stall, compressibility, induced-drag polar, fuel burn, landing gear, high-lift
+  devices, atmospheric wind, and engine dynamics/failure. Lift depends on banked alpha geometry but
+  there is no sideslip-force or lateral-directional stability model beyond generic yaw damping/moment
+  input. Ground altitude terminates as `ground_impact`.
+- **Independent benchmark and tolerance:** `tests/aircraft_6dof_test.cpp` checks analytic level trim,
+  maneuver response, actuator rate/travel limits, quaternion norm, deterministic integration,
+  archetypes, and invalid inertia/configuration, plus an analytic one-axis torque/maneuver response;
+  its numeric comparisons use explicit tolerances in the benchmark.
+- **References.** Standard six-degree-of-freedom rigid-body equations and the conceptual archetype
+  definitions in `configs/aircraft_6dof.json`; no named-aircraft source is claimed.
+- **Evidence:** `tests/aircraft_6dof_test.cpp` and `configs/aircraft_6dof.json`, the native hi-fi
+  golden reference.
+
+### `quadrotor_6dof` — Bounded 6DOF quadrotor
+
+- **Assumptions.** Flat-ENU constant gravity, rigid body, diagonal inertia, four independent
+  saturated thrust actuators, and the bounded reference attitude controller.
+- **Governing equations.** `v_dot = R[0,0,sum(T)]/m - [0,0,g]` and
+  `J*omega_dot = tau - omega x (J*omega)`; position and attitude use fixed-step RK4.
+- **Validity limits.** Small command changes and benign, moderate-rate flight within the configured
+  thrust, tilt, yaw-rate, inertia, and attitude envelope; results are not a named-platform claim.
+- **Unsupported regimes.** Blade flapping, induced-flow variation, ground effect, rotor wake,
+  body/rotor drag, propeller gyroscopic effects, motor/ESC/drivetrain lag, battery sag, wind, and
+  blade-level aerodynamics.
+- **Benchmark tolerance.** Analytic hover, constant acceleration, X-layout mixing, and controller
+  settling checks in `tests/quadrotor_test.cpp` use explicit numerical tolerances; reproducibility is
+  exact for a fixed seed and step size.
+- **References.** Standard rigid-body multirotor equations and X-layout thrust/moment allocation.
+
+`quadrotor_6dof` is a bounded 12-state rigid-body multirotor model (ENU position/velocity, ZYX body
+Euler attitude, and body angular velocity) with four independent thrust actuators. It is **not** a
+conventional helicopter model and is not blade-level, drivetrain-level, rotor-CFD, or named-platform
+fidelity. Two illustrative, non-replica archetypes are shipped:
+
+- `small`: 1.20 kg, 0.125 m arm, 22 N total thrust bound, 30° tilt and 1.5 rad/s yaw commands.
+- `utility`: 5.00 kg, 0.300 m arm, 100 N total thrust bound, 23° tilt and 0.8 rad/s yaw commands.
+
+For mass `m`, body-to-ENU attitude matrix `R`, body angular velocity `ω`, diagonal inertia `J`, rotor
+forces `T1..T4`, and rotor moment `τ`, the dynamics are
+
+- `p_dot = v`
+- `v_dot = R [0,0,(ΣT_i)] / m - [0,0,g]`
+- `J ω_dot = τ - ω × (J ω)`
+- Euler rates use the standard ZYX conversion from body `p,q,r`; controller attitude targets stay
+  within the documented 0.40 to 0.52 rad tilt envelope, well away from the π/2 Euler singularity.
+
+The test controller is deliberately separate from these vehicle equations. It rotates commanded
+ENU acceleration into the commanded-yaw frame, derives roll and pitch from one common specific-force
+vector, and limits tilt radially around that vector so combined-axis azimuth is preserved. Roll/pitch
+are not independently clamped. The controller uses attitude PD control to request moments and yaw
+rate is separately bounded. For equilibrium at zero roll/pitch, commanded hover thrust is `mg`.
+For a constant east acceleration `a_e`, an aligned target has `θ = atan2(a_e,g)` and
+`T = m sqrt(g²+a_e²)`; RK4
+integration then reproduces `v_e=a_e t` and `p_e=½a_e t²` analytically. This controller is a stable
+reference input, not a claim of closed-loop field performance.
+
+For an X layout, rotor order is front-right, rear-right, rear-left, front-left. With arm `l`, yaw
+moment coefficient `k_yaw`, and requested `(T, τx, τy, τz)`, the inverse allocation is
+
+- `T1 = T/4 - τx√2/(4l) - τy√2/(4l) + τz/(4k_yaw)`
+- `T2 = T/4 - τx√2/(4l) + τy√2/(4l) - τz/(4k_yaw)`
+- `T3 = T/4 + τx√2/(4l) + τy√2/(4l) + τz/(4k_yaw)`
+- `T4 = T/4 + τx√2/(4l) - τy√2/(4l) - τz/(4k_yaw)`.
+
+Commands are first clipped to each rotor's `[0,max_thrust_n]`, then uniformly scaled if needed to
+obey `max_total_thrust_n`. Vehicle moments are recomputed from the **saturated** commands. Parameters
+must be positive and finite; the total bound must both support hover and not exceed four rotor
+limits. Deterministic fixed-step RK4 is valid for small command changes and benign, moderate-rate
+flight inside the configured limits. Omitted effects include blade flapping, induced-flow variation,
+ground effect, rotor wake, body/rotor drag, propeller gyroscopic effects, motor/ESC/drivetrain
+lag, battery sag, wind, and blade-level aero. No named-platform replication is implied. Hover,
+constant-acceleration translation, controlled translation/yaw settling, independent X-mixing,
+saturation, determinism, and invalid-configuration checks are in `tests/quadrotor_test.cpp`.
+
+Evidence: `tests/quadrotor_test.cpp`, `docs/VNV_MATRIX.md`, and `configs/entity_lifecycle.json`.
+
+## `two_body` spacecraft entities
+
+**Assumptions.** `two_body` propagates spacecraft in an Earth-centred inertial (ECI) frame under a
+point-mass Earth model. Time is scenario-epoch seconds, with ECI/ECEF coincident at `t=0`; this is a
+deterministic replay convention, not a UTC/J2000 realization.
+
+**Governing equations.** Central-gravity acceleration is `a = -GM r / |r|^3`, integrated by
+fixed-step classical RK4. Schema-v2 configuration requires an explicit `eci_position_m` and
+`eci_velocity_mps` pair and the `spacecraft` entity kind; playback telemetry is converted to ENU.
+With `theta = omega_earth * t`, conversion to the rotating Earth-fixed frame uses
+`v_ecef = Rz(-theta) (v_eci - omega_earth x r_eci)`.
+
+**Validity and unsupported effects.** This is a replay-scale near-Earth orbit model, not an operational
+orbit propagator. It has no J2, drag, third body, thrust, attitude, relativity, ephemeris, conjunction,
+leap-second, polar-motion, or nutation model. Accuracy degrades for coarser steps, close approaches
+to Earth, long durations, or scenarios requiring omitted perturbations. The governing-equation and
+physical-constant reference is the standard two-body Kepler problem; the frame convention is stated
+above rather than tied to an external ephemeris.
+
+**Validation tolerance.** Tests cover a 7,000 km circular-orbit period and propagation from a
+7,000 km perigee to a 9,000 km apogee at 1–10 s RK4 steps. Circular position is checked to 5 m,
+elliptical apsides to 50 m, radius drift to 20 m, relative specific-energy drift to `1e-5`, and
+angular-momentum drift to 0.2 m²/s. ECI↔ENU round trips and rotating-frame velocity are also covered.
+
+**Evidence.** `tests/two_body_orbit_test.cpp`, `configs/spacecraft_two_body.json`, and
+`docs/VNV_MATRIX.md`.
 
 ## Heterogeneous entity lifecycle
 
-### `stationary_test` and `constant_velocity_test`
+### `stationary_test` — Stationary lifecycle adapter
 
-These are independently testable entity registry adapters. They are not vehicle dynamics claims:
-- Stationary state remains fixed and only simulation time advances.
-- Constant-velocity state advances by `position_m += velocity_mps × dt_s` with fixed-step integration.
-- Both support the `enu-wgs84` frame and `fast` fidelity tier.
-- They are used to verify lifecycle, registry, and scheduler independence; real aircraft, ground, and marine dynamics are separate issues.
+**Assumptions.** The adapter is a deterministic registry/lifecycle test double, not a vehicle model.
 
-Evidence: `tests/entity_lifecycle_test.cpp` and the `entity_lifecycle` parity fixture.
+**Governing equation.** `position_m(t + dt_s) = position_m(t)`; only `time_s` advances.
+
+**Validity envelope:** fixed ENU position in the `enu-wgs84` frame under the `fast` fidelity tier.
+**Unsupported:** physical vehicle behavior, motion commands, and scenario-domain accuracy claims.
+
+**Independent benchmark and tolerance:** `tests/entity_lifecycle_test.cpp` uses exact equality for
+position invariance and fixed-step lifecycle behavior.
+
+**References.** No physical reference applies; the analytic identity equation is the claim.
+
+**Evidence:** `tests/entity_lifecycle_test.cpp` and the `entity_lifecycle` parity fixture.
+
+### `constant_velocity_test` — Constant-velocity lifecycle adapter
+
+**Assumptions.** The adapter is a deterministic registry/lifecycle test double with invariant
+velocity, not a vehicle dynamics model.
+
+**Governing equation.** `position_m(t + dt_s) = position_m(t) + velocity_mps × dt_s`.
+
+**Validity envelope:** constant velocity in the `enu-wgs84` frame under the `fast` fidelity tier.
+**Unsupported:** acceleration, control inputs, contacts, and physical vehicle accuracy claims.
+
+**Independent benchmark and tolerance:** `tests/entity_lifecycle_test.cpp` verifies the update at
+`1e-12` absolute tolerance and exact terminal/lifecycle state.
+
+**References.** Analytic constant-velocity kinematics are the sole physical claim.
+
+**Evidence:** `tests/entity_lifecycle_test.cpp` and the `entity_lifecycle` parity fixture.
 
 ## Dynamics
 

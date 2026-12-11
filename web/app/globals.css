@@ -844,3 +844,26 @@ button.primary:hover:not(:disabled) {
   color: var(--text);
   margin-bottom: 8px;
 }
+
+.author-globe {
+  height: 480px;
+}
+
+@media (max-width: 960px) {
+  .author-globe {
+    height: 320px;
+  }
+  .actions {
+    flex-wrap: wrap;
+  }
+  .actions button {
+    flex: 1 1 180px;
+  }
+  .seg {
+    max-width: 100%;
+    overflow-x: auto;
+  }
+  .entity-editor {
+    grid-template-columns: 1fr !important;
+  }
+}

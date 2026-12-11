@@ -10,13 +10,13 @@
 
 import { useMemo } from 'react';
 import type { Data } from 'plotly.js-dist-min';
-import type { SimResult } from '@/lib/types';
+import type { LegacySimResult } from '@/lib/types';
 import Plot from './Plot';
 
 /** chi-square mean for a 3-DOF position innovation = degrees of freedom. */
 const NIS_DOF = 3;
 
-export default function NavigationPanel({ result }: { result: SimResult }) {
+export default function NavigationPanel({ result }: { result: LegacySimResult }) {
   const s = result.series;
 
   const posError = useMemo(() => {

@@ -43,9 +43,10 @@ EntityRuntimeState SurfaceVesselEntityModel::initialize(const EntityConfig& enti
       entity.initial.desired_speed_mps >= 0.0
           ? clamp(entity.initial.desired_speed_mps, 0.0, parameters_.max_speed_mps)
           : clamp(state.speed_mps, 0.0, parameters_.max_speed_mps);
-  state.desired_heading_rad = entity.initial.desired_heading_rad >= 0.0
-                                  ? entity.initial.desired_heading_rad
-                                  : state.heading_rad;
+  state.desired_heading_rad =
+      entity.initial.desired_heading_rad_set || entity.initial.desired_heading_rad >= 0.0
+          ? entity.initial.desired_heading_rad
+          : state.heading_rad;
   state.archetype = "surface_vessel";
   return state;
 }

@@ -1,7 +1,7 @@
 /**
  * Threat Studio — trajectory & signature design (issue #109).
  *
- * Engine-backed: it builds a *threat* SimConfig (ICBM / HGV / RV+penaids),
+ * Engine-backed: it builds a *threat* LegacySimConfig (ICBM / HGV / RV+penaids),
  * `await runSim(cfg)`, and plots the resulting **tgt_*** series — the threat
  * trajectory the rest of the sim tracks/engages. (In a homing run the `tgt_*`
  * channels are the target; with the threat `maneuver` set, that target follows
@@ -27,7 +27,7 @@
  */
 
 import type { StudioDef, ParamValues, PlotSpec } from '../types';
-import type { SimConfig, SimResult } from '@/lib/types';
+import type { LegacySimConfig, LegacySimResult } from '@/lib/types';
 import { runSim, isMockMode } from '@/lib/wasmRunner';
 import { enuToLatLonAlt } from '@/lib/enuToGeodetic';
 
@@ -137,19 +137,19 @@ function clone<T>(obj: T): T {
 }
 
 /** Magnitude of an ENU velocity vector at index i. */
-function speedAt(s: SimResult['series'], i: number): number {
+function speedAt(s: LegacySimResult['series'], i: number): number {
   return Math.hypot(s.tgt_vx[i], s.tgt_vy[i], s.tgt_vz[i]);
 }
 
 /**
- * Build the SimConfig for the chosen threat type from the embedded base preset,
+ * Build the LegacySimConfig for the chosen threat type from the embedded base preset,
  * applying the studio params onto the matching `target.*` block.
  */
-function buildConfig(params: ParamValues): { cfg: SimConfig; threat: string } {
+function buildConfig(params: ParamValues): { cfg: LegacySimConfig; threat: string } {
   const threat = String(params.threat_type);
 
   if (threat === 'icbm') {
-    const cfg = clone(BASE_ICBM) as unknown as SimConfig;
+    const cfg = clone(BASE_ICBM) as unknown as LegacySimConfig;
     const tgt = (cfg.target as unknown as Record<string, unknown>);
     const icbm = tgt.icbm as {
       payload_mass_kg: number;
@@ -176,7 +176,7 @@ function buildConfig(params: ParamValues): { cfg: SimConfig; threat: string } {
   }
 
   if (threat === 'hgv') {
-    const cfg = clone(BASE_HGV) as unknown as SimConfig;
+    const cfg = clone(BASE_HGV) as unknown as LegacySimConfig;
     const tgt = cfg.target as unknown as Record<string, unknown>;
     const hgv = tgt.hgv as { ld_ratio: number; pull_up_alt_m: number; ballistic_coeff: number };
     hgv.ld_ratio = Number(params.hgv_ld_ratio);
@@ -189,7 +189,7 @@ function buildConfig(params: ParamValues): { cfg: SimConfig; threat: string } {
   }
 
   // RV + penaids.
-  const cfg = clone(BASE_RV) as unknown as SimConfig;
+  const cfg = clone(BASE_RV) as unknown as LegacySimConfig;
   const tgt = cfg.target as unknown as Record<string, unknown>;
   const rv = tgt.rv as { penaid_count: number; deploy_time_s: number; deploy_dv_mps: number };
   rv.penaid_count = Math.round(Number(params.rv_penaid_count));

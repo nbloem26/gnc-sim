@@ -1,5 +1,9 @@
 #include <gtest/gtest.h>
 
+#include <set>
+#include <string>
+#include <utility>
+
 #include "gncsim/core/Config.hpp"
 #include "gncsim/core/Schema.hpp"
 #include "gncsim/model/EntityRegistry.hpp"
@@ -40,16 +44,43 @@ TEST(EntityLifecycle, RegistryRejectsUnknownFrameTierAndModel) {
 
   EXPECT_THROW(registry.create(entity, "enu-wgs84", "fast"), std::invalid_argument);
   entity.model = "stationary_test";
+  entity.kind = "test";
   EXPECT_THROW(registry.create(entity, "ecef", "fast"), std::invalid_argument);
   EXPECT_THROW(registry.create(entity, "enu-wgs84", "hifi"), std::invalid_argument);
+}
+
+TEST(EntityLifecycle, RegistryRejectsKindModelMismatchForEveryDomain) {
+  EntityModelRegistry registry;
+  const std::pair<const char*, const char*> incompatible_models[] = {
+      {"fixed_wing_3dof", "rotorcraft"},   {"fixed_wing_6dof", "rotorcraft"},
+      {"kinematic_bicycle", "rotorcraft"}, {"surface_vessel_kinematic", "rotorcraft"},
+      {"stationary_test", "rotorcraft"},   {"constant_velocity_test", "rotorcraft"},
+      {"quadrotor_6dof", "aircraft"},
+  };
+  for (const auto& [model, kind] : incompatible_models) {
+    EntityConfig entity;
+    entity.entity_id = "mismatch";
+    entity.model = model;
+    entity.kind = kind;
+    EXPECT_THROW(registry.create(entity, "enu-wgs84", "fast"), std::invalid_argument)
+        << model << " must reject kind " << kind;
+  }
 }
 
 TEST(EntityLifecycle, MetadataAndScheduledScenario) {
   EntityModelRegistry registry;
   const auto models = registry.metadata();
-  ASSERT_EQ(models.size(), 6u);
-  EXPECT_EQ(models[0].model_id, "fixed_wing_3dof");
-  EXPECT_EQ(models[4].fidelity_tier, "fast");
+  const std::set<std::string> expected_models = {
+      "constant_velocity_test", "fixed_wing_3dof", "fixed_wing_6dof",          "kinematic_bicycle",
+      "quadrotor_6dof",         "stationary_test", "surface_vessel_kinematic", "two_body"};
+  std::set<std::string> model_ids;
+  for (const EntityModelMetadata& model : models) {
+    model_ids.insert(model.model_id);
+    EXPECT_EQ(model.fidelity_tier, model.model_id == "fixed_wing_6dof" ? "hifi" : "fast");
+    EXPECT_FALSE(model.evidence.empty());
+    EXPECT_EQ(model.supported_frame, "enu-wgs84");
+  }
+  EXPECT_EQ(model_ids, expected_models);
 
   SimConfig config;
   config.schema_version = kConfigSchemaVersion;
@@ -68,6 +99,9 @@ TEST(EntityLifecycle, MetadataAndScheduledScenario) {
   ASSERT_EQ(result.entities[0].position_m.size(), 4u);
   EXPECT_DOUBLE_EQ(result.entities[0].position_m.back().x, 10.0);
   EXPECT_NEAR(result.entities[1].position_m.back().x, 0.6, 1e-12);
+  EXPECT_TRUE(result.entities[0].terminated);
+  EXPECT_EQ(result.entities[0].terminal.code, "simulation_end");
+  EXPECT_DOUBLE_EQ(result.entities[0].terminal.time_s, 0.3);
   EXPECT_TRUE(result.entities[1].terminated);
   EXPECT_EQ(result.entities[1].terminal.code, "simulation_end");
 }

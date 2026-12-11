@@ -155,7 +155,7 @@ jobs:
       - name: Check per-step cost against budget
         run: |
           set -e
-          for label in homing_3dof homing_6dof_hifi ballistic_round; do
+          for label in homing_3dof homing_6dof_hifi ballistic_round entity_lifecycle; do
             ./build-perf/apps/bench/gncsim-bench \
               --config "configs/${label}.json" \
               --budget configs/perf_budget.json \

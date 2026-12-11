@@ -71,6 +71,9 @@ SimConfig loadConfigFromString(const std::string& json_text) {
       j.contains("schema_version") ? j["schema_version"].get<int>() : kLegacySchemaVersion;
   c.scenario_id = get_or<std::string>(j, "scenario_id", c.scenario_id);
   c.frame = get_or<std::string>(j, "frame", c.frame);
+  c.fidelity_tier = get_or<std::string>(j, "fidelity_tier", c.fidelity_tier);
+  if (c.fidelity_tier != "fast" && c.fidelity_tier != "hifi")
+    throw std::runtime_error("fidelity_tier must be 'fast' or 'hifi'");
   c.start_time_s = get_or<double>(j, "start_time_s", c.start_time_s);
   c.scenario = get_or<std::string>(j, "scenario", c.scenario);
   c.model = get_or<std::string>(j, "model", c.model);
@@ -103,18 +106,19 @@ SimConfig loadConfigFromString(const std::string& json_text) {
       if (!ids.insert(e.entity_id).second) {
         throw std::runtime_error("duplicate entity_id '" + e.entity_id + "'");
       }
-      if (e.kind != "aircraft" && e.kind != "ground_vehicle" && e.kind != "surface_vessel" &&
-          e.kind != "spacecraft" && e.kind != "test") {
+      if (e.kind != "aircraft" && e.kind != "rotorcraft" && e.kind != "ground_vehicle" &&
+          e.kind != "surface_vessel" && e.kind != "spacecraft" && e.kind != "test") {
         throw std::runtime_error("unknown entity kind '" + e.kind + "'");
       }
       if (e.model.empty()) throw std::runtime_error("entity model must be non-empty");
 
-      const std::string expected_kind = e.model == "fixed_wing_3dof"            ? "aircraft"
-                                        : e.model == "kinematic_bicycle"        ? "ground_vehicle"
-                                        : e.model == "surface_vessel_kinematic" ? "surface_vessel"
-                                        : e.model == "two_body"                 ? "spacecraft"
-                                        : e.model == "stationary_test"          ? "test"
-                                        : e.model == "constant_velocity_test"   ? "test"
+      const std::string expected_kind =
+          e.model == "fixed_wing_3dof" || e.model == "fixed_wing_6dof"          ? "aircraft"
+          : e.model == "quadrotor_6dof"                                         ? "rotorcraft"
+          : e.model == "kinematic_bicycle"                                      ? "ground_vehicle"
+          : e.model == "surface_vessel_kinematic"                               ? "surface_vessel"
+          : e.model == "two_body"                                               ? "spacecraft"
+          : e.model == "stationary_test" || e.model == "constant_velocity_test" ? "test"
                                                                                 : "";
       if (!expected_kind.empty() && e.kind != expected_kind) {
         throw std::runtime_error("entity model '" + e.model + "' requires kind '" + expected_kind +
@@ -180,11 +184,12 @@ SimConfig loadConfigFromString(const std::string& json_text) {
                                       initial["eci_velocity_mps"][1].get<double>(),
                                       initial["eci_velocity_mps"][2].get<double>()};
       }
-      e.initial.archetype = get_or<std::string>(initial, "archetype", "transport");
+      e.initial.archetype = get_or<std::string>(initial, "archetype", "");
       e.initial.heading_rad = get_or<double>(initial, "heading_rad", 0.0);
       e.initial.flight_path_angle_rad = get_or<double>(initial, "flight_path_angle_rad", 0.0);
       e.initial.desired_speed_mps = get_or<double>(initial, "desired_speed_mps", -1.0);
       e.initial.desired_heading_rad = get_or<double>(initial, "desired_heading_rad", -1.0);
+      e.initial.desired_heading_rad_set = initial.contains("desired_heading_rad");
       e.initial.desired_fpa_rad = get_or<double>(initial, "desired_fpa_rad", -1.0);
       e.initial.wheelbase_m = get_or<double>(initial, "wheelbase_m", e.initial.wheelbase_m);
       e.initial.max_steering_rad =
@@ -198,6 +203,43 @@ SimConfig loadConfigFromString(const std::string& json_text) {
           get_or<double>(initial, "max_turn_radps", e.initial.max_turn_radps);
       e.initial.current_east_mps = get_or<double>(initial, "current_east_mps", 0.0);
       e.initial.current_north_mps = get_or<double>(initial, "current_north_mps", 0.0);
+      e.initial.desired_accel_e_mps2 = get_or<double>(initial, "desired_accel_e_mps2", 0.0);
+      e.initial.desired_accel_n_mps2 = get_or<double>(initial, "desired_accel_n_mps2", 0.0);
+      e.initial.desired_accel_up_mps2 = get_or<double>(initial, "desired_accel_up_mps2", 0.0);
+      e.initial.min_speed_mps = get_or<double>(initial, "min_speed_mps", -1.0);
+      e.initial.max_speed_mps_6dof = get_or<double>(initial, "max_speed_mps", -1.0);
+      e.initial.angle_of_attack_rad = get_or<double>(initial, "angle_of_attack_rad", 0.0);
+      e.initial.mass_kg = get_or<double>(initial, "mass_kg", -1.0);
+      e.initial.ixx_kgm2 = get_or<double>(initial, "ixx_kgm2", -1.0);
+      e.initial.iyy_kgm2 = get_or<double>(initial, "iyy_kgm2", -1.0);
+      e.initial.izz_kgm2 = get_or<double>(initial, "izz_kgm2", -1.0);
+      e.initial.ixy_kgm2 = get_or<double>(initial, "ixy_kgm2", 0.0);
+      e.initial.ixz_kgm2 = get_or<double>(initial, "ixz_kgm2", 0.0);
+      e.initial.iyz_kgm2 = get_or<double>(initial, "iyz_kgm2", 0.0);
+      e.initial.ref_area_m2 = get_or<double>(initial, "ref_area_m2", -1.0);
+      e.initial.ref_length_m = get_or<double>(initial, "ref_length_m", -1.0);
+      e.initial.cd0 = get_or<double>(initial, "cd0", -1.0);
+      e.initial.cl_alpha_1rad = get_or<double>(initial, "cl_alpha_1rad", -1.0);
+      e.initial.cm_alpha_1rad = get_or<double>(initial, "cm_alpha_1rad", -1.0);
+      e.initial.cm_q_1rad = get_or<double>(initial, "cm_q_1rad", -1.0);
+      e.initial.cl_p_1rad = get_or<double>(initial, "cl_p_1rad", -1.0);
+      e.initial.thrust_n = get_or<double>(initial, "thrust_n", -1.0);
+      e.initial.roll_deflection_rad = get_or<double>(initial, "roll_deflection_rad", 0.0);
+      e.initial.pitch_deflection_rad = get_or<double>(initial, "pitch_deflection_rad", 0.0);
+      e.initial.yaw_deflection_rad = get_or<double>(initial, "yaw_deflection_rad", 0.0);
+      e.initial.actuator_time_constant_s =
+          get_or<double>(initial, "actuator_time_constant_s", -1.0);
+      e.initial.actuator_deflection_limit_rad =
+          get_or<double>(initial, "actuator_deflection_limit_rad", -1.0);
+      e.initial.actuator_rate_limit_radps =
+          get_or<double>(initial, "actuator_rate_limit_radps", -1.0);
+      e.initial.control_effectiveness_nm_per_rad =
+          get_or<double>(initial, "control_effectiveness_nm_per_rad", -1.0);
+      e.initial.arm_m = get_or<double>(initial, "arm_m", -1.0);
+      e.initial.max_total_thrust_n = get_or<double>(initial, "max_total_thrust_n", -1.0);
+      e.initial.max_thrust_n = get_or<double>(initial, "max_thrust_n", -1.0);
+      e.initial.max_tilt_rad = get_or<double>(initial, "max_tilt_rad", -1.0);
+      e.initial.max_yaw_radps = get_or<double>(initial, "max_yaw_radps", -1.0);
       if (initial.contains("waypoints_m") && initial["waypoints_m"].is_array()) {
         for (const auto& waypoint : initial["waypoints_m"]) {
           if (!waypoint.is_array() || waypoint.size() != 3) {

@@ -8,7 +8,7 @@
 
 import { useMemo } from 'react';
 import type { Data } from 'plotly.js-dist-min';
-import type { SimResult } from '@/lib/types';
+import type { LegacySimResult } from '@/lib/types';
 import Plot from './Plot';
 
 function magnitude(x: number[], y: number[], z: number[]): number[] {
@@ -18,7 +18,7 @@ function magnitude(x: number[], y: number[], z: number[]): number[] {
   return out;
 }
 
-export default function GuidancePanel({ result }: { result: SimResult }) {
+export default function GuidancePanel({ result }: { result: LegacySimResult }) {
   const s = result.series;
 
   const accelMag = useMemo(

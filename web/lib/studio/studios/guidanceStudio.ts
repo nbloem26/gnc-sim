@@ -32,8 +32,8 @@
  * `target.maneuver_freq`).
  */
 
-import type { SimConfig, SimResult } from '@/lib/types';
-import { loadPresetConfig } from '@/lib/presets';
+import type { LegacySimConfig, LegacySimResult } from '@/lib/types';
+import { loadLegacyPresetConfig } from '@/lib/presets';
 import { runSim, isMockMode, isResolved } from '@/lib/wasmRunner';
 import type { StudioDef, ParamValues, PlotSpec } from '../types';
 
@@ -79,7 +79,7 @@ interface RunMetrics {
  * to the numerically differentiated vehicle velocity (|dV/dt|) when the command
  * channel is absent or all-zero (e.g. unguided / older artifacts).
  */
-function controlEffort(series: SimResult['series']): number {
+function controlEffort(series: LegacySimResult['series']): number {
   const t = series.t;
   if (!t || t.length < 2) return 0;
 
@@ -125,13 +125,13 @@ function controlEffort(series: SimResult['series']): number {
   return integral;
 }
 
-/** Build a per-run SimConfig from the base preset + studio params. */
+/** Build a per-run LegacySimConfig from the base preset + studio params. */
 function buildConfig(
-  base: SimConfig,
+  base: LegacySimConfig,
   law: string,
   nav_constant: number,
   values: ParamValues,
-): SimConfig {
+): LegacySimConfig {
   const maneuver_g = Number(values.maneuver_g);
   const maneuver_freq_hz = Number(values.maneuver_freq_hz);
   const time_constant_s = Number(values.time_constant_s);
@@ -149,7 +149,7 @@ function buildConfig(
       nav_constant,
       // `time_constant` is a contract key (seconds); pass it through verbatim.
       time_constant: time_constant_s,
-    } as SimConfig['guidance'],
+    } as LegacySimConfig['guidance'],
     vehicle: {
       ...base.vehicle,
       launch_speed: launch_speed_mps,
@@ -313,7 +313,7 @@ export const guidanceStudio: StudioDef = {
     if (!isResolved()) {
       // A no-op run resolves the module (and is cheap; result is discarded).
       try {
-        const probe = await loadPresetConfig(BASE_PRESET_FILE);
+        const probe = await loadLegacyPresetConfig(BASE_PRESET_FILE);
         await runSim(probe);
       } catch {
         /* fall through — handled below */
@@ -348,7 +348,7 @@ export const guidanceStudio: StudioDef = {
       ];
     }
 
-    const base = await loadPresetConfig(BASE_PRESET_FILE);
+    const base = await loadLegacyPresetConfig(BASE_PRESET_FILE);
     const chosenN = Number(values.nav_constant);
 
     // Run the sweep: one engagement per (law, N). Sequential to keep the WASM

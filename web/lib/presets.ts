@@ -5,7 +5,7 @@
  * manifest and individual preset configs at runtime (client-side only).
  */
 
-import type { ScenarioManifest, ScenarioPreset, SimConfig } from './types';
+import type { LegacySimConfig, ScenarioManifest, ScenarioPreset, SimConfig } from './types';
 
 const MANIFEST_URL = '/scenarios/index.json';
 
@@ -34,4 +34,10 @@ export async function loadPresetConfig(file: string): Promise<SimConfig> {
   const res = await fetch(`/scenarios/${file}`);
   if (!res.ok) throw new Error(`preset ${file} ${res.status}`);
   return (await res.json()) as SimConfig;
+}
+
+export async function loadLegacyPresetConfig(file: string): Promise<LegacySimConfig> {
+  const config = await loadPresetConfig(file);
+  if (config.schema_version === 2) throw new Error(`preset ${file} is not a legacy scenario`);
+  return config;
 }

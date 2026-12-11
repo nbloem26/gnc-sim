@@ -12,7 +12,7 @@
 import { useMemo } from 'react';
 import dynamic from 'next/dynamic';
 import 'leaflet/dist/leaflet.css';
-import type { SimResult } from '@/lib/types';
+import type { LegacySimResult } from '@/lib/types';
 import { enuPathToLatLngs, enuToLatLon } from '@/lib/enuToGeodetic';
 
 // Dynamically import the react-leaflet primitives (no SSR).
@@ -43,7 +43,7 @@ function decimate(pts: [number, number][], maxPts = 1500): [number, number][] {
   return out;
 }
 
-export default function GroundTrack({ result }: { result: SimResult }) {
+export default function GroundTrack({ result }: { result: LegacySimResult }) {
   const { lat0_deg, lon0_deg } = result.origin;
   const s = result.series;
 

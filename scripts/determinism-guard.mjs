@@ -18,8 +18,7 @@
 //
 // Exit 0 = all fast-tier configs parity-clean and every fast-tier model covered; non-zero otherwise.
 import { execFileSync } from 'node:child_process';
-import { readFileSync, writeFileSync, mkdtempSync, existsSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -38,6 +37,57 @@ const wasmBinary = new Uint8Array(readFileSync(WASM_BIN));
 const { default: createGncSim } = await import(WASM_JS);
 const mod = await createGncSim({ wasmBinary });
 
+function compareValue(native, wasm, path, errors, stats) {
+  if (typeof native === 'number' && typeof wasm === 'number') {
+    const delta = Math.abs(native - wasm);
+    stats.maxDelta = Math.max(stats.maxDelta, delta);
+    if (!Number.isFinite(delta) || delta > TOL) {
+      errors.push(`${path}: ${native} != ${wasm} (|Δ|=${delta})`);
+    }
+    return;
+  }
+  if (Array.isArray(native) && Array.isArray(wasm)) {
+    if (native.length !== wasm.length) {
+      errors.push(`${path}: length ${native.length} != ${wasm.length}`);
+      return;
+    }
+    for (let i = 0; i < native.length; i += 1) {
+      compareValue(native[i], wasm[i], `${path}[${i}]`, errors, stats);
+    }
+    return;
+  }
+  if (native && wasm && typeof native === 'object' && typeof wasm === 'object') {
+    const keys = new Set([...Object.keys(native), ...Object.keys(wasm)]);
+    for (const key of keys) compareValue(native[key], wasm[key], `${path}.${key}`, errors, stats);
+    return;
+  }
+  if (native !== wasm) errors.push(`${path}: ${String(native)} != ${String(wasm)}`);
+}
+
+function compareSchemaV2(native, wasm) {
+  const errors = [];
+  const stats = { maxDelta: 0 };
+  // Compare the complete serialized result. There are no intentionally non-semantic excluded
+  // fields: origin, model/seed metadata, timestamps, entities, terminal state, events, and any
+  // future top-level schema-v2 fields must all remain native/WASM-equivalent.
+  compareValue(native, wasm, 'result', errors, stats);
+  return { errors, maxDelta: stats.maxDelta };
+}
+
+function assertSchemaV2ComparatorCoversResult() {
+  const baseline = { schema_version: 2, origin: { lat0_deg: 1, lon0_deg: 2, alt0_m: 3 } };
+  if (compareSchemaV2(baseline, structuredClone(baseline)).errors.length !== 0) {
+    throw new Error('schema-v2 comparator self-check failed for identical results');
+  }
+  const changed = structuredClone(baseline);
+  changed.origin.lat0_deg += 1;
+  if (compareSchemaV2(baseline, changed).errors.length === 0) {
+    throw new Error('schema-v2 comparator self-check omitted a top-level result field');
+  }
+}
+
+assertSchemaV2ComparatorCoversResult();
+
 function runParity(name) {
   const configPath = join(REPO_ROOT, 'configs', `${name}.json`);
   const cfg = JSON.parse(readFileSync(configPath, 'utf8'));
@@ -46,70 +96,38 @@ function runParity(name) {
   if (cfg.monte_carlo) cfg.monte_carlo.num_cases = 0;
   const configText = JSON.stringify(cfg);
 
-  const outDir = mkdtempSync(join(tmpdir(), 'gncsim-guard-'));
+  const outDir = join(REPO_ROOT, 'build-native', 'determinism-guard', name);
+  rmSync(outDir, { recursive: true, force: true });
+  mkdirSync(outDir, { recursive: true });
   const normConfig = join(outDir, 'config.json');
+  const nativeJson = join(outDir, 'result.json');
   writeFileSync(normConfig, configText);
-  execFileSync(CLI, ['--config', normConfig, '--out', outDir], { stdio: 'pipe' });
+  execFileSync(CLI, ['--config', normConfig, '--out', outDir, '--json', nativeJson], { stdio: 'pipe' });
   const nativeManifest = JSON.parse(readFileSync(join(outDir, 'manifest.json'), 'utf8'));
+  const nativeResult = JSON.parse(readFileSync(nativeJson, 'utf8'));
 
   const wasmResult = JSON.parse(mod.run_sim(configText));
   if (wasmResult.error) throw new Error(`WASM run_sim error: ${wasmResult.error}`);
 
-  let maxDelta = 0;
+  let dMiss = 0;
   let nNative;
   let nWasm;
-  let structurallyEqual = true;
+  let ok;
+  let errors = [];
   if (cfg.schema_version === 2) {
-    nNative = nativeManifest.timestamps_s?.length ?? 0;
+    nNative = nativeResult.timestamps_s?.length ?? 0;
     nWasm = wasmResult.timestamps_s?.length ?? 0;
-    const compareNumbers = (nativeValue, wasmValue) => {
-      if (typeof nativeValue !== 'number' || typeof wasmValue !== 'number') return false;
-      maxDelta = Math.max(maxDelta, Math.abs(nativeValue - wasmValue));
-      return true;
-    };
-    const compareVector = (nativeVector, wasmVector) => nativeVector?.length === 3 &&
-      wasmVector?.length === 3 &&
-      compareNumbers(nativeVector[0], wasmVector[0]) &&
-      compareNumbers(nativeVector[1], wasmVector[1]) &&
-      compareNumbers(nativeVector[2], wasmVector[2]);
-
-    structurallyEqual = nativeManifest.entities?.length === wasmResult.entities?.length &&
-      nNative === nWasm;
-    for (let i = 0; structurallyEqual && i < nNative; ++i) {
-      structurallyEqual = compareNumbers(
-        nativeManifest.timestamps_s[i], wasmResult.timestamps_s[i],
-      ) && structurallyEqual;
-    }
-    for (let entityIndex = 0;
-      structurallyEqual && entityIndex < nativeManifest.entities.length; ++entityIndex) {
-      const nativeEntity = nativeManifest.entities[entityIndex];
-      const wasmEntity = wasmResult.entities[entityIndex];
-      const nativePosition = nativeEntity.channels?.position_m;
-      const wasmPosition = wasmEntity.channels?.position_m;
-      const nativeVelocity = nativeEntity.channels?.velocity_mps;
-      const wasmVelocity = wasmEntity.channels?.velocity_mps;
-      const nativeTerminal = nativeEntity.terminal;
-      const wasmTerminal = wasmEntity.terminal;
-      structurallyEqual = nativeEntity.entity_id === wasmEntity.entity_id &&
-        nativeEntity.kind === wasmEntity.kind && nativeEntity.model === wasmEntity.model &&
-        nativeEntity.start_index === wasmEntity.start_index &&
-        nativeTerminal?.code === wasmTerminal?.code &&
-        nativeTerminal?.reason === wasmTerminal?.reason &&
-        (nativeTerminal === null || compareNumbers(nativeTerminal?.time_s, wasmTerminal?.time_s)) &&
-        nativePosition?.length === wasmPosition?.length &&
-        nativeVelocity?.length === wasmVelocity?.length && structurallyEqual;
-      for (let i = 0; structurallyEqual && i < nativePosition.length; ++i) {
-        structurallyEqual = compareVector(nativePosition[i], wasmPosition[i]) &&
-          compareVector(nativeVelocity[i], wasmVelocity[i]) && structurallyEqual;
-      }
-    }
+    const comparison = compareSchemaV2(nativeResult, wasmResult);
+    dMiss = comparison.maxDelta;
+    errors = comparison.errors;
+    ok = errors.length === 0 && nNative === nWasm;
   } else {
-    maxDelta = Math.abs(nativeManifest.miss_distance - wasmResult.miss_distance);
+    dMiss = Math.abs(nativeManifest.miss_distance - wasmResult.miss_distance);
     nNative = nativeManifest.num_frames;
     nWasm = wasmResult.series.t.length;
+    ok = dMiss <= TOL && nNative === nWasm;
   }
-  const ok = structurallyEqual && maxDelta <= TOL && nNative === nWasm;
-  return { dMiss: maxDelta, nNative, nWasm, ok };
+  return { dMiss, nNative, nWasm, ok, errors };
 }
 
 let failures = 0;
@@ -144,6 +162,25 @@ for (const [name, models] of Object.entries(tiers.config_models)) {
     }
   }
 }
+// For schema-v2 scenarios, verify the Entity coverage annotation matches the IDs actually present.
+// This prevents a parity-clean fixture from falsely claiming support for an omitted vehicle model.
+const entityModels = new Set(Object.keys(tiers.models.Entity ?? {}));
+for (const name of tiers.fast_tier_configs) {
+  const cfg = JSON.parse(readFileSync(join(REPO_ROOT, 'configs', `${name}.json`), 'utf8'));
+  if (cfg.schema_version !== 2) continue;
+  const actual = new Set((cfg.entities ?? []).map((entity) => entity.model));
+  const claimed = new Set((tiers.config_models[name] ?? []).filter((m) => entityModels.has(m)));
+  const missingClaims = [...actual].filter((m) => !claimed.has(m));
+  const missingEntities = [...claimed].filter((m) => !actual.has(m));
+  for (const m of missingClaims) {
+    failures++;
+    console.error(`FAIL: schema-v2 config '${name}' exercises Entity model '${m}' without claiming it.`);
+  }
+  for (const m of missingEntities) {
+    failures++;
+    console.error(`FAIL: schema-v2 config '${name}' claims Entity model '${m}' but does not use it.`);
+  }
+}
 
 // ---- (2) Run parity on every fast-tier config. ----
 console.log(`\nDeterminism guard — ${tiers.fast_tier_configs.length} fast-tier configs`);
@@ -156,7 +193,11 @@ for (const name of tiers.fast_tier_configs) {
   );
   if (!r.ok) {
     failures++;
-    if (r.dMiss > TOL) console.error(`    miss_distance differs by ${r.dMiss} (> ${TOL})`);
+    for (const error of r.errors.slice(0, 10)) console.error(`    ${error}`);
+    if (r.errors.length > 10) console.error(`    ... and ${r.errors.length - 10} more differences`);
+    if (r.dMiss > TOL && r.errors.length === 0) {
+      console.error(`    numeric channel differs by ${r.dMiss} (> ${TOL})`);
+    }
     if (r.nNative !== r.nWasm) console.error(`    frame count differs (${r.nNative} vs ${r.nWasm})`);
   }
 }

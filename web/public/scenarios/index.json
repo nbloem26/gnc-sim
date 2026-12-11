@@ -1,6 +1,20 @@
 {
   "presets": [
     {
+      "id": "mixed_domain",
+      "file": "mixed_domain.json",
+      "label": "Mixed — aircraft, car & boat",
+      "description": "Fast-tier heterogeneous schema-v2 scenario with fixed-wing, kinematic bicycle, and surface-vessel entities.",
+      "schema_version": 2,
+      "surface": "author"
+    },
+    {
+      "id": "entity_lifecycle",
+      "file": "entity_lifecycle.json",
+      "label": "Cross-domain — aircraft / vehicle / vessel",
+      "description": "Fast-tier heterogeneous entity lifecycle: kinematic fixed-wing, bicycle ground vehicle, and surface vessel. Kinematic models only; no aero, tire, hull, or sea-state dynamics."
+    },
+    {
       "id": "homing_3dof",
       "file": "homing_3dof.json",
       "label": "Homing — 3DOF ProNav",

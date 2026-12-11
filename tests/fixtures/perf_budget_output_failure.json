@@ -1,0 +1,12 @@
+{
+  "headroom": 1.0,
+  "budgets_ns_per_step": {
+    "entity_lifecycle": 5000000000.0
+  },
+  "replay_workloads": {
+    "entity_lifecycle": {
+      "max_output_bytes": 1,
+      "max_ns_per_step": 5000000000.0
+    }
+  }
+}

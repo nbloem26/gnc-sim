@@ -3,7 +3,7 @@
 /**
  * PlotJuggler-style telemetry explorer (issue #54).
  *
- * A free-form analysis surface over the same `SimResult.series` the curated tabs
+ * A free-form analysis surface over the same `LegacySimResult.series` the curated tabs
  * use (LIVE wasm or mock fallback). It is data-driven: every numeric channel in
  * `series` becomes a selectable signal, grouped into a searchable tree. Click a
  * signal to add it to the active plot pane; stack multiple panes that share a
@@ -19,7 +19,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { Data, Layout, PlotMouseEvent, PlotRelayoutEvent } from 'plotly.js-dist-min';
-import type { SimResult } from '@/lib/types';
+import type { LegacySimResult } from '@/lib/types';
 import {
   buildChannels,
   curveColor,
@@ -320,7 +320,7 @@ function SyncPlotPane({
 // Explorer
 // ---------------------------------------------------------------------------
 
-export default function TelemetryExplorer({ result }: { result: SimResult }) {
+export default function TelemetryExplorer({ result }: { result: LegacySimResult }) {
   const channels = useMemo(() => buildChannels(result), [result]);
   const t = useMemo(() => timeBase(result), [result]);
   const groups = useMemo(() => groupChannels(channels), [channels]);

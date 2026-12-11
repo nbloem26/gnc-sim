@@ -41,7 +41,7 @@
  */
 
 import type { StudioDef, ParamValues, PlotSpec, EnumOption } from '../types';
-import type { SimConfig, SimResult } from '@/lib/types';
+import type { LegacySimConfig, LegacySimResult } from '@/lib/types';
 import { runSim, isMockMode, isResolved, warmUp } from '@/lib/wasmRunner';
 import { Prng } from '@/lib/prng';
 import { cepStat, hitFractionStat } from './uqMath';
@@ -79,7 +79,7 @@ interface DecisionSpec {
   /** Search bound the optimizer sweeps. */
   bound: [number, number];
   /** Apply a candidate value onto a (dispersed) config. */
-  apply: (cfg: SimConfig, value: number) => SimConfig;
+  apply: (cfg: LegacySimConfig, value: number) => LegacySimConfig;
 }
 
 const DECISIONS: Record<DecisionKey, DecisionSpec> = {
@@ -146,14 +146,14 @@ const OBJECTIVE_OPTIONS: EnumOption[] = [
 // Baseline config (memoized)
 // ----------------------------------------------------------------------------
 
-let basePromise: Promise<SimConfig> | null = null;
+let basePromise: Promise<LegacySimConfig> | null = null;
 
-function loadBaseConfig(): Promise<SimConfig> {
+function loadBaseConfig(): Promise<LegacySimConfig> {
   if (!basePromise) {
     basePromise = fetch(BASE_PRESET_URL)
       .then((res) => {
         if (!res.ok) throw new Error(`base preset ${res.status}`);
-        return res.json() as Promise<SimConfig>;
+        return res.json() as Promise<LegacySimConfig>;
       })
       .catch((e) => {
         basePromise = null;
@@ -175,11 +175,11 @@ interface Dispersion {
 
 /** Apply seeded Gaussian IC dispersions to a config (units carried in names). */
 function disperseConfig(
-  base: SimConfig,
+  base: LegacySimConfig,
   seed: number,
   rng: Prng,
   sigma: Dispersion,
-): SimConfig {
+): LegacySimConfig {
   const [tx, ty, tz] = base.target.pos0;
   return {
     ...base,
@@ -202,7 +202,7 @@ function disperseConfig(
 }
 
 /** Integrated commanded-accel "effort" [m/s] = ∫|a_cmd| dt (trapezoid over the run). */
-function controlEffortMps(r: SimResult): number {
+function controlEffortMps(r: LegacySimResult): number {
   const s = r.series;
   const t = s.t;
   const n = t.length;
@@ -231,7 +231,7 @@ interface Ensemble {
  * distinct, and re-evaluating the same candidate replays identically.
  */
 async function runEnsemble(
-  base: SimConfig,
+  base: LegacySimConfig,
   decision: DecisionSpec,
   value: number,
   mcCases: number,
