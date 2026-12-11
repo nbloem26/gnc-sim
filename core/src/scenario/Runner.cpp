@@ -614,12 +614,17 @@ SimResult runSimulation(const SimConfig& cfg) {
     r.origin = cfg.origin;
 
     r.timestamps_s = authoritativeEntityTimestamps(cfg);
+    const double scheduled_start_s =
+        r.timestamps_s.empty() ? cfg.start_time_s : r.timestamps_s.front();
+    const double scheduled_end_s = r.timestamps_s.empty() ? cfg.t_end : r.timestamps_s.back();
     EntityModelRegistry registry;
+    const std::uint64_t start_tick = static_cast<std::uint64_t>(scheduled_start_s * 1e9 + 0.5);
     r.events.push_back(
-        {0, cfg.start_time_s, 0, "scenario_start", "", "", "shared simulation started"});
+        {start_tick, scheduled_start_s, 0, "scenario_start", "", "", "shared simulation started"});
     for (std::size_t entity_index = 0; entity_index < cfg.entities.size(); ++entity_index) {
       const auto& c_e = cfg.entities[entity_index];
-      auto model = registry.create(c_e, cfg.frame, cfg.fidelity_tier);
+      auto model =
+          registry.create(c_e, cfg.frame, cfg.fidelity_tier, cfg.origin, scheduled_start_s);
       EntityResult e;
       e.entity_id = c_e.entity_id;
       e.kind = c_e.kind;
@@ -627,14 +632,16 @@ SimResult runSimulation(const SimConfig& cfg) {
       e.start_index = 0;
 
       EntityRuntimeState state = model->initialize(c_e);
-      state.time_s = cfg.start_time_s;
+      state.time_s = scheduled_start_s;
       for (std::size_t i = 0; i < r.timestamps_s.size(); ++i) {
-        if (i > 0) state = model->update(state, cfg.dt);
+        if (i > 0) {
+          state = model->update(state, r.timestamps_s[i] - r.timestamps_s[i - 1]);
+        }
         const EntityTelemetry output = model->telemetry(state);
         e.position_m.push_back(output.position_m);
         e.velocity_mps.push_back(output.velocity_mps);
 
-        const EntityModelTerminalState terminal = model->terminal(state, cfg.t_end);
+        const EntityModelTerminalState terminal = model->terminal(state, scheduled_end_s);
         if (terminal.terminated) {
           e.terminated = true;
           e.terminal.code = terminal.code;
@@ -648,7 +655,7 @@ SimResult runSimulation(const SimConfig& cfg) {
       }
       r.entities.push_back(e);
     }
-    const double end_time_s = r.timestamps_s.empty() ? cfg.t_end : r.timestamps_s.back();
+    const double end_time_s = scheduled_end_s;
     const std::uint64_t end_tick = static_cast<std::uint64_t>(end_time_s * 1e9 + 0.5);
     r.events.push_back(
         {end_tick, end_time_s, r.events.size(), "simulation_end", "", "", "scenario completed"});

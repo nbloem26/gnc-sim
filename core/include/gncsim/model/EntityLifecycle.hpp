@@ -47,6 +47,10 @@ struct EntityRuntimeState {
   double yaw_command_rad = 0.0;
   std::array<double, 4> rotor_thrust_n = {};
   double total_thrust_n = 0.0;
+
+  // Internal inertial state for spacecraft. ENU telemetry is derived from this state.
+  Vector3 position_eci_m;
+  Vector3 velocity_eci_mps;
 };
 
 struct EntityModelTerminalState {

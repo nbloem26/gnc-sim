@@ -71,8 +71,8 @@ TEST(EntityLifecycle, MetadataAndScheduledScenario) {
   EntityModelRegistry registry;
   const auto models = registry.metadata();
   const std::set<std::string> expected_models = {
-      "constant_velocity_test", "fixed_wing_3dof", "fixed_wing_6dof",         "kinematic_bicycle",
-      "quadrotor_6dof",         "stationary_test", "surface_vessel_kinematic"};
+      "constant_velocity_test", "fixed_wing_3dof", "fixed_wing_6dof",          "kinematic_bicycle",
+      "quadrotor_6dof",         "stationary_test", "surface_vessel_kinematic", "two_body"};
   std::set<std::string> model_ids;
   for (const EntityModelMetadata& model : models) {
     model_ids.insert(model.model_id);

@@ -112,22 +112,78 @@ SimConfig loadConfigFromString(const std::string& json_text) {
       }
       if (e.model.empty()) throw std::runtime_error("entity model must be non-empty");
 
+      const std::string expected_kind =
+          e.model == "fixed_wing_3dof" || e.model == "fixed_wing_6dof"          ? "aircraft"
+          : e.model == "quadrotor_6dof"                                         ? "rotorcraft"
+          : e.model == "kinematic_bicycle"                                      ? "ground_vehicle"
+          : e.model == "surface_vessel_kinematic"                               ? "surface_vessel"
+          : e.model == "two_body"                                               ? "spacecraft"
+          : e.model == "stationary_test" || e.model == "constant_velocity_test" ? "test"
+                                                                                : "";
+      if (!expected_kind.empty() && e.kind != expected_kind) {
+        throw std::runtime_error("entity model '" + e.model + "' requires kind '" + expected_kind +
+                                 "', not '" + e.kind + "'");
+      }
+
       if (!ej.contains("initial") || !ej["initial"].is_object()) {
         throw std::runtime_error("entity '" + e.entity_id + "' requires an initial object");
       }
       const auto& initial = ej["initial"];
-      if (!initial.contains("position_m") || !initial["position_m"].is_array() ||
-          initial["position_m"].size() != 3 || !initial.contains("velocity_mps") ||
-          !initial["velocity_mps"].is_array() || initial["velocity_mps"].size() != 3) {
+      const bool has_enu_position = initial.contains("position_m");
+      const bool has_enu_velocity = initial.contains("velocity_mps");
+      const bool has_eci_position = initial.contains("eci_position_m");
+      const bool has_eci_velocity = initial.contains("eci_velocity_mps");
+      if (has_enu_position != has_enu_velocity ||
+          (has_enu_position &&
+           (!initial["position_m"].is_array() || initial["position_m"].size() != 3)) ||
+          (has_enu_velocity &&
+           (!initial["velocity_mps"].is_array() || initial["velocity_mps"].size() != 3))) {
         throw std::runtime_error("entity '" + e.entity_id +
-                                 "' initial position_m/velocity_mps must be 3-vectors");
+                                 "' initial position_m/velocity_mps must be paired 3-vectors");
       }
-      e.initial.position_m = {initial["position_m"][0].get<double>(),
-                              initial["position_m"][1].get<double>(),
-                              initial["position_m"][2].get<double>()};
-      e.initial.velocity_mps = {initial["velocity_mps"][0].get<double>(),
-                                initial["velocity_mps"][1].get<double>(),
-                                initial["velocity_mps"][2].get<double>()};
+      if (has_eci_position != has_eci_velocity ||
+          (has_eci_position &&
+           (!initial["eci_position_m"].is_array() || initial["eci_position_m"].size() != 3)) ||
+          (has_eci_velocity &&
+           (!initial["eci_velocity_mps"].is_array() || initial["eci_velocity_mps"].size() != 3))) {
+        throw std::runtime_error("entity '" + e.entity_id +
+                                 "' eci_position_m/eci_velocity_mps must be paired 3-vectors");
+      }
+      if (!has_enu_position && !has_eci_position) {
+        throw std::runtime_error("entity '" + e.entity_id +
+                                 "' initial state requires position_m/velocity_mps or "
+                                 "eci_position_m/eci_velocity_mps");
+      }
+      if (e.model == "two_body" && !has_eci_position) {
+        throw std::runtime_error("entity '" + e.entity_id +
+                                 "' model 'two_body' requires "
+                                 "eci_position_m/eci_velocity_mps");
+      }
+      if (has_enu_position && has_eci_position) {
+        throw std::runtime_error("entity '" + e.entity_id +
+                                 "' initial state must use either ENU or ECI, not both");
+      }
+      if (has_eci_position && e.kind != "spacecraft") {
+        throw std::runtime_error("entity '" + e.entity_id +
+                                 "' may use ECI initial state only for spacecraft");
+      }
+      if (has_enu_position) {
+        e.initial.position_m = {initial["position_m"][0].get<double>(),
+                                initial["position_m"][1].get<double>(),
+                                initial["position_m"][2].get<double>()};
+        e.initial.velocity_mps = {initial["velocity_mps"][0].get<double>(),
+                                  initial["velocity_mps"][1].get<double>(),
+                                  initial["velocity_mps"][2].get<double>()};
+      }
+      if (has_eci_position) {
+        e.initial.eci_initial = true;
+        e.initial.position_eci_m = {initial["eci_position_m"][0].get<double>(),
+                                    initial["eci_position_m"][1].get<double>(),
+                                    initial["eci_position_m"][2].get<double>()};
+        e.initial.velocity_eci_mps = {initial["eci_velocity_mps"][0].get<double>(),
+                                      initial["eci_velocity_mps"][1].get<double>(),
+                                      initial["eci_velocity_mps"][2].get<double>()};
+      }
       e.initial.archetype = get_or<std::string>(initial, "archetype", "");
       e.initial.heading_rad = get_or<double>(initial, "heading_rad", 0.0);
       e.initial.flight_path_angle_rad = get_or<double>(initial, "flight_path_angle_rad", 0.0);

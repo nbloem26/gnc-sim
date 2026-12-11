@@ -24,7 +24,6 @@ execFileSync('./build-native/apps/cli/gncsim', ['--config', normConfig, '--out',
   stdio: 'inherit',
 });
 const nativeManifest = JSON.parse(readFileSync(join(outDir, 'manifest.json'), 'utf8'));
-const nativeMiss = nativeManifest.miss_distance;
 
 // --- WASM: load the Emscripten module, call run_sim with the same config ---
 // Pass the .wasm bytes directly so this works under Node's file:// loader (no fetch needed).
@@ -33,19 +32,67 @@ const { default: createGncSim } = await import('../web/public/wasm/gncsim.js');
 const mod = await createGncSim({ wasmBinary });
 const wasmResult = JSON.parse(mod.run_sim(configText));
 if (wasmResult.error) throw new Error('WASM run_sim error: ' + wasmResult.error);
-const wasmMiss = wasmResult.miss_distance;
 
 // --- Compare ---
-const dMiss = Math.abs(nativeMiss - wasmMiss);
-const nNative = nativeManifest.num_frames;
-const nWasm = wasmResult.series.t.length;
+let maxDelta = 0;
+let nNative;
+let nWasm;
+if (cfg.schema_version === 2) {
+  nNative = nativeManifest.timestamps_s?.length ?? 0;
+  nWasm = wasmResult.timestamps_s?.length ?? 0;
+  const compareNumbers = (nativeValue, wasmValue) => {
+    if (typeof nativeValue !== 'number' || typeof wasmValue !== 'number') return false;
+    maxDelta = Math.max(maxDelta, Math.abs(nativeValue - wasmValue));
+    return true;
+  };
+  const compareVector = (nativeVector, wasmVector) => nativeVector?.length === 3 &&
+    wasmVector?.length === 3 &&
+    compareNumbers(nativeVector[0], wasmVector[0]) &&
+    compareNumbers(nativeVector[1], wasmVector[1]) &&
+    compareNumbers(nativeVector[2], wasmVector[2]);
 
-console.log(`native miss=${nativeMiss}  wasm miss=${wasmMiss}  |Δ|=${dMiss}`);
-console.log(`native frames=${nNative}  wasm frames=${nWasm}`);
+  let structurallyEqual = nativeManifest.entities?.length === wasmResult.entities?.length;
+  if (structurallyEqual && nativeManifest.timestamps_s.length === wasmResult.timestamps_s.length) {
+    for (let i = 0; i < nativeManifest.timestamps_s.length; ++i) {
+      structurallyEqual = compareNumbers(nativeManifest.timestamps_s[i], wasmResult.timestamps_s[i]) && structurallyEqual;
+    }
+    for (let entityIndex = 0; entityIndex < nativeManifest.entities.length; ++entityIndex) {
+      const nativeEntity = nativeManifest.entities[entityIndex];
+      const wasmEntity = wasmResult.entities[entityIndex];
+      const nativePosition = nativeEntity.channels?.position_m;
+      const wasmPosition = wasmEntity.channels?.position_m;
+      const nativeVelocity = nativeEntity.channels?.velocity_mps;
+      const wasmVelocity = wasmEntity.channels?.velocity_mps;
+      const nativeTerminal = nativeEntity.terminal;
+      const wasmTerminal = wasmEntity.terminal;
+      structurallyEqual = nativeEntity.entity_id === wasmEntity.entity_id &&
+        nativeEntity.kind === wasmEntity.kind && nativeEntity.model === wasmEntity.model &&
+        nativeEntity.start_index === wasmEntity.start_index &&
+        nativeTerminal?.code === wasmTerminal?.code &&
+        nativeTerminal?.reason === wasmTerminal?.reason &&
+        (nativeTerminal === null || compareNumbers(nativeTerminal?.time_s, wasmTerminal?.time_s)) &&
+        nativePosition?.length === wasmPosition?.length &&
+        nativeVelocity?.length === wasmVelocity?.length && structurallyEqual;
+      for (let i = 0; structurallyEqual && i < nativePosition.length; ++i) {
+        structurallyEqual = compareVector(nativePosition[i], wasmPosition[i]) &&
+          compareVector(nativeVelocity[i], wasmVelocity[i]) && structurallyEqual;
+      }
+    }
+  } else {
+    structurallyEqual = false;
+  }
+  if (!structurallyEqual) maxDelta = Number.POSITIVE_INFINITY;
+} else {
+  maxDelta = Math.abs(nativeManifest.miss_distance - wasmResult.miss_distance);
+  nNative = nativeManifest.num_frames;
+  nWasm = wasmResult.series.t.length;
+}
+
+console.log(`native frames=${nNative}  wasm frames=${nWasm}  |Δ|=${maxDelta}`);
 
 let ok = true;
-if (dMiss > TOL) {
-  console.error(`FAIL: miss_distance differs by ${dMiss} (> ${TOL})`);
+if (maxDelta > TOL) {
+  console.error(`FAIL: deterministic outputs differ by ${maxDelta} (> ${TOL})`);
   ok = false;
 }
 if (nNative !== nWasm) {

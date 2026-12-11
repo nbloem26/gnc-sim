@@ -1,0 +1,21 @@
+{
+  "schema_version": 2,
+  "scenario_id": "spacecraft_two_body",
+  "frame": "enu-wgs84",
+  "seed": 153,
+  "start_time_s": 0.0,
+  "dt": 10.0,
+  "end_time_s": 5400.0,
+  "origin": {"lat0_deg": 0.0, "lon0_deg": 0.0, "alt0_m": 0.0},
+  "entities": [
+    {
+      "entity_id": "leo-satellite",
+      "kind": "spacecraft",
+      "model": "two_body",
+      "initial": {
+        "eci_position_m": [7000000.0, 0.0, 0.0],
+        "eci_velocity_mps": [0.0, 7546.053290107542, 0.0]
+      }
+    }
+  ]
+}

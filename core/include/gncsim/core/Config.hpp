@@ -568,6 +568,10 @@ struct EntityInitialConfig {
   double max_thrust_n = -1.0;
   double max_tilt_rad = -1.0;
   double max_yaw_radps = -1.0;
+
+  bool eci_initial = false;
+  Vector3 position_eci_m;
+  Vector3 velocity_eci_mps;
 };
 
 struct EntityConfig {

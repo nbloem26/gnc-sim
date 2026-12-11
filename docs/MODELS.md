@@ -341,6 +341,33 @@ saturation, determinism, and invalid-configuration checks are in `tests/quadroto
 
 Evidence: `tests/quadrotor_test.cpp`, `docs/VNV_MATRIX.md`, and `configs/entity_lifecycle.json`.
 
+## `two_body` spacecraft entities
+
+**Assumptions.** `two_body` propagates spacecraft in an Earth-centred inertial (ECI) frame under a
+point-mass Earth model. Time is scenario-epoch seconds, with ECI/ECEF coincident at `t=0`; this is a
+deterministic replay convention, not a UTC/J2000 realization.
+
+**Governing equations.** Central-gravity acceleration is `a = -GM r / |r|^3`, integrated by
+fixed-step classical RK4. Schema-v2 configuration requires an explicit `eci_position_m` and
+`eci_velocity_mps` pair and the `spacecraft` entity kind; playback telemetry is converted to ENU.
+With `theta = omega_earth * t`, conversion to the rotating Earth-fixed frame uses
+`v_ecef = Rz(-theta) (v_eci - omega_earth x r_eci)`.
+
+**Validity and unsupported effects.** This is a replay-scale near-Earth orbit model, not an operational
+orbit propagator. It has no J2, drag, third body, thrust, attitude, relativity, ephemeris, conjunction,
+leap-second, polar-motion, or nutation model. Accuracy degrades for coarser steps, close approaches
+to Earth, long durations, or scenarios requiring omitted perturbations. The governing-equation and
+physical-constant reference is the standard two-body Kepler problem; the frame convention is stated
+above rather than tied to an external ephemeris.
+
+**Validation tolerance.** Tests cover a 7,000 km circular-orbit period and propagation from a
+7,000 km perigee to a 9,000 km apogee at 1–10 s RK4 steps. Circular position is checked to 5 m,
+elliptical apsides to 50 m, radius drift to 20 m, relative specific-energy drift to `1e-5`, and
+angular-momentum drift to 0.2 m²/s. ECI↔ENU round trips and rotating-frame velocity are also covered.
+
+**Evidence.** `tests/two_body_orbit_test.cpp`, `configs/spacecraft_two_body.json`, and
+`docs/VNV_MATRIX.md`.
+
 ## Heterogeneous entity lifecycle
 
 ### `stationary_test` — Stationary lifecycle adapter

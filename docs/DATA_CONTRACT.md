@@ -33,7 +33,13 @@ a exact pole and callers must use an explicit local reference. Altitude is ellip
 MSL. The flat and round environment modes retain their existing propagation semantics. Aircraft receive
 an atmosphere seam, surface vessels receive current, and ground vehicles receive an unconstrained
 local path/zero-initial-wind seam; terrain databases, weather assimilation, and wave spectra remain
-out of scope.
+out of scope. Schema-v2 `two_body` spacecraft must provide `eci_position_m` and
+`eci_velocity_mps`; the paired ENU `position_m`/`velocity_mps` initial state is rejected for this
+model. ENU and ECI initial vectors must not both be supplied, and ECI initial state is restricted to
+spacecraft. Entity kind/model domains are validated (`aircraft`/`fixed_wing_3dof`,
+`ground_vehicle`/`kinematic_bicycle`, `surface_vessel`/`surface_vessel_kinematic`,
+`spacecraft`/`two_body`, and `test` models). `position_m` and `velocity_mps` remain the
+shared-replay telemetry outputs in ENU.
 
 ## Schema versioning
 
