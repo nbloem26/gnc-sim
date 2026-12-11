@@ -20,4 +20,27 @@ if(GNCSIM_BUILD_TESTS AND NOT EMSCRIPTEN AND CMAKE_BUILD_TYPE STREQUAL "Release"
       --budget "${CMAKE_SOURCE_DIR}/configs/perf_budget.json"
       --label homing_3dof
       --iters 100 --warmup 10)
+  add_test(
+    NAME perf_budget_entity_lifecycle
+    COMMAND gncsim-bench
+      --config "${CMAKE_SOURCE_DIR}/configs/entity_lifecycle.json"
+      --budget "${CMAKE_SOURCE_DIR}/configs/perf_budget.json"
+      --label entity_lifecycle
+      --iters 100 --warmup 10)
+  add_test(
+    NAME perf_budget_rejects_output_regression
+    COMMAND gncsim-bench
+      --config "${CMAKE_SOURCE_DIR}/configs/entity_lifecycle.json"
+      --budget "${CMAKE_SOURCE_DIR}/tests/fixtures/perf_budget_output_failure.json"
+      --label entity_lifecycle
+      --iters 1 --warmup 0)
+  set_tests_properties(perf_budget_rejects_output_regression PROPERTIES WILL_FAIL TRUE)
+  add_test(
+    NAME perf_budget_rejects_runtime_regression
+    COMMAND gncsim-bench
+      --config "${CMAKE_SOURCE_DIR}/configs/entity_lifecycle.json"
+      --budget "${CMAKE_SOURCE_DIR}/tests/fixtures/perf_budget_runtime_failure.json"
+      --label entity_lifecycle
+      --iters 1 --warmup 0)
+  set_tests_properties(perf_budget_rejects_runtime_regression PROPERTIES WILL_FAIL TRUE)
 endif()

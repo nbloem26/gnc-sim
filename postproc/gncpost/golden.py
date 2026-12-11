@@ -87,6 +87,7 @@ class GoldenCase:
     kind: str
     tols: dict[str, Tol]
     mc_cases: int = 0
+    trajectory_tol: Tol | None = None
 
 
 # --------------------------------------------------------------------------------------
@@ -100,6 +101,17 @@ class GoldenCase:
 #                      they carry sampling noise even at a fixed seed sequence.
 # --------------------------------------------------------------------------------------
 CANONICAL: list[GoldenCase] = [
+    GoldenCase(
+        "entity_lifecycle",
+        seed=42,
+        kind="single",
+        tols={
+            "num_frames": Tol(),
+            "num_entities": Tol(),
+            "num_events": Tol(),
+        },
+        trajectory_tol=Tol(abs=1e-9, rel=1e-12),
+    ),
     GoldenCase(
         "homing_3dof",
         seed=1,
@@ -246,20 +258,81 @@ def _config_schema_version(name: str) -> int:
     return int(cfg.get("schema_version", 1))
 
 
+def _stable_text_hash(value: str) -> float:
+    """Encode an exact text token as a stable 32-bit integer golden metric."""
+    digest = 2166136261
+    for byte in value.encode("utf-8"):
+        digest = ((digest ^ byte) * 16777619) & 0xFFFFFFFF
+    return float(digest)
+
+
+def _schema_v2_metrics(manifest: dict[str, Any]) -> dict[str, float]:
+    """Extract stable scalar samples from trajectories, terminals, and events."""
+    timestamps = manifest.get("timestamps_s", [])
+    entities = manifest.get("entities", [])
+    events = manifest.get("events", [])
+    metrics: dict[str, float] = {
+        "num_frames": float(len(timestamps)),
+        "num_entities": float(len(entities)),
+        "num_events": float(len(events)),
+    }
+
+    def sample_indices(length: int) -> list[int]:
+        if length == 0:
+            return []
+        return sorted({0, length // 4, length // 2, (3 * length) // 4, length - 1})
+
+    for index in sample_indices(len(timestamps)):
+        metrics[f"trajectory.timestamp.{index}"] = float(timestamps[index])
+
+    for entity_index, entity in enumerate(entities):
+        channels = entity.get("channels", {})
+        for channel_name in ("position_m", "velocity_mps"):
+            samples = channels.get(channel_name, [])
+            for sample_index in sample_indices(len(samples)):
+                sample = samples[sample_index]
+                for axis_index, axis in enumerate(("x", "y", "z")):
+                    metrics[
+                        f"trajectory.entity.{entity_index}.{channel_name}.{sample_index}.{axis}"
+                    ] = float(sample[axis_index])
+        if entity.get("terminal") is not None:
+            terminal = entity["terminal"]
+            prefix = f"trajectory.entity.{entity_index}.terminal"
+            metrics[f"{prefix}.terminated"] = 1.0
+            metrics[f"{prefix}.time_s"] = float(terminal.get("time_s", 0.0))
+            metrics[f"{prefix}.code_hash"] = _stable_text_hash(str(terminal.get("code", "")))
+            metrics[f"{prefix}.reason_hash"] = _stable_text_hash(str(terminal.get("reason", "")))
+        else:
+            metrics[f"trajectory.entity.{entity_index}.terminal.terminated"] = 0.0
+
+    for event_index, event in enumerate(events):
+        for channel in ("tick", "time_s", "sequence"):
+            if channel in event:
+                metrics[f"trajectory.event.{event_index}.{channel}"] = float(event[channel])
+    return metrics
+
+
 def _run_single(case: GoldenCase, tmp: Path) -> dict[str, float]:
     """Run a single-shot config and pull headline metrics from its manifest."""
     out = run_cli(CONFIG_DIR / f"{case.name}.json", tmp / case.name, seed=case.seed)
     man = load_run(out).manifest
-    metrics: dict[str, float] = {
-        "miss_distance": float(man["miss_distance"]),
-        "intercept": float(bool(man["intercept"])),
-        "num_frames": float(man["num_frames"]),
-        "intercept_time": float(man["intercept_time"]),
-    }
+    if int(man.get("schema_version", 1)) == 2:
+        metrics = _schema_v2_metrics(man)
+    else:
+        metrics = {
+            "miss_distance": float(man["miss_distance"]),
+            "intercept": float(bool(man["intercept"])),
+            "num_frames": float(man["num_frames"]),
+            "intercept_time": float(man["intercept_time"]),
+        }
     if "launch_time" in case.tols:
         metrics["launch_time"] = float(man.get("launch_time", 0.0))
-    # Only keep metrics this case actually declares tolerances for.
-    return {k: v for k, v in metrics.items() if k in case.tols}
+    # Schema-v2 trajectory samples use one shared tolerance; schema-v1 keeps its explicit list.
+    return {
+        key: value
+        for key, value in metrics.items()
+        if key in case.tols or (case.trajectory_tol is not None and key.startswith("trajectory."))
+    }
 
 
 def _run_mc(case: GoldenCase, tmp: Path) -> dict[str, float]:
@@ -336,8 +409,18 @@ def check(cases: list[GoldenCase], golden: dict[str, Any]) -> list[CaseResult]:
                 continue
 
             golden_metrics = stored.get("metrics", {})
-            for key, tol in case.tols.items():
+            expected_metrics = set(case.tols)
+            if case.trajectory_tol is not None:
+                expected_metrics.update(key for key in metrics if key.startswith("trajectory."))
+                expected_metrics.update(
+                    key for key in golden_metrics if key.startswith("trajectory.")
+                )
+            for key in sorted(expected_metrics):
+                tol = case.tols.get(key, case.trajectory_tol)
+                assert tol is not None
                 if key not in metrics:
+                    res.passed = False
+                    res.diffs.append(f"{key}: missing from actual run")
                     continue
                 if key not in golden_metrics:
                     res.passed = False

@@ -18,11 +18,13 @@
 #include <cstdint>
 #include <fstream>
 #include <iostream>
+#include <nlohmann/json.hpp>
 #include <sstream>
 #include <string>
 #include <vector>
 
 #include "gncsim/core/Config.hpp"
+#include "gncsim/core/Serialize.hpp"
 #include "gncsim/scenario/Runner.hpp"
 
 namespace {
@@ -42,29 +44,30 @@ std::string arg(int argc, char** argv, const std::string& key, const std::string
   return fallback;
 }
 
-// Tiny budget-file reader: pulls a per-label ns/step ceiling and the shared headroom fraction out
-// of configs/perf_budget.json without dragging a JSON dependency into this offline tool. The file
-// is a flat object: {"headroom": 0.5, "budgets_ns_per_step": {"homing_3dof": 1234.0, ...}}.
-// Returns false if the label has no committed budget.
-bool readBudget(const std::string& path, const std::string& label, double& budget_ns,
-                double& headroom) {
-  const std::string text = readFile(path);
-  // headroom (default 0.5 if absent).
-  headroom = 0.5;
-  const auto hpos = text.find("\"headroom\"");
-  if (hpos != std::string::npos) {
-    const auto colon = text.find(':', hpos);
-    if (colon != std::string::npos) headroom = std::stod(text.substr(colon + 1));
+struct Budget {
+  double ns_per_step = 0.0;
+  double headroom = 0.5;
+  std::size_t max_output_bytes = 0;
+};
+
+// Read both the existing per-step runtime gate and, for replay workloads, a compact JSON output
+// ceiling. Using the project's JSON dependency avoids accidentally finding a same-named key in a
+// different section when the manifest grows.
+Budget readBudget(const std::string& path, const std::string& label) {
+  const nlohmann::json root = nlohmann::json::parse(readFile(path));
+  const auto budgets = root.find("budgets_ns_per_step");
+  if (budgets == root.end() || !budgets->contains(label)) {
+    throw std::runtime_error("no committed runtime budget for label '" + label + "'");
   }
-  // budgets_ns_per_step."<label>": <number>
-  const std::string key = "\"" + label + "\"";
-  const auto bpos = text.find("budgets_ns_per_step");
-  const auto kpos = text.find(key, bpos == std::string::npos ? 0 : bpos);
-  if (kpos == std::string::npos) return false;
-  const auto colon = text.find(':', kpos + key.size());
-  if (colon == std::string::npos) return false;
-  budget_ns = std::stod(text.substr(colon + 1));
-  return true;
+
+  Budget budget;
+  budget.ns_per_step = budgets->at(label).get<double>();
+  budget.headroom = root.value("headroom", 0.5);
+  const auto workloads = root.find("replay_workloads");
+  if (workloads != root.end() && workloads->contains(label)) {
+    budget.max_output_bytes = workloads->at(label).value("max_output_bytes", 0);
+  }
+  return budget;
 }
 
 }  // namespace
@@ -76,6 +79,9 @@ int main(int argc, char** argv) {
     const std::string label = arg(argc, argv, "--label", config_path);
     const int iters = std::stoi(arg(argc, argv, "--iters", "200"));
     const int warmup = std::stoi(arg(argc, argv, "--warmup", "20"));
+    if (iters <= 0 || warmup < 0) {
+      throw std::runtime_error("--iters must be positive and --warmup must be non-negative");
+    }
 
     gncsim::SimConfig cfg = gncsim::loadConfigFromString(readFile(config_path));
     // Benchmark a single deterministic engagement: neutralize any Monte Carlo batch so we time the
@@ -84,7 +90,8 @@ int main(int argc, char** argv) {
 
     // Determine the step count for the ns/step normalization (and as a divisor) from one run.
     const gncsim::SimResult probe = gncsim::runSimulation(cfg);
-    const std::size_t steps = probe.frames.size();
+    const std::size_t steps =
+        probe.schema_version == 2 ? probe.timestamps_s.size() : probe.frames.size();
     if (steps == 0) throw std::runtime_error("scenario produced no frames");
 
     // Warmup (page-in, branch-predictor/cache warm) — not timed.
@@ -112,6 +119,7 @@ int main(int argc, char** argv) {
 
     const double best_ns_per_step = static_cast<double>(best_ns) / static_cast<double>(steps);
     const double mean_ns_per_step = (total_ns / iters) / static_cast<double>(steps);
+    const std::size_t output_bytes = gncsim::toJsonString(probe).size();
 
     std::cout.precision(2);
     std::cout << std::fixed;
@@ -121,18 +129,16 @@ int main(int argc, char** argv) {
     std::cout << "ns/step    : " << best_ns_per_step << " (best)   " << mean_ns_per_step
               << " (mean)\n";
     std::cout << "ns/run     : " << best_ns << " (best)\n";
+    std::cout << "output     : " << output_bytes << " bytes (compact JSON)\n";
 
     if (!budget_path.empty()) {
-      double budget_ns_per_step = 0.0;
-      double headroom = 0.5;
-      if (!readBudget(budget_path, label, budget_ns_per_step, headroom)) {
-        std::cerr << "FAIL: no committed budget for label '" << label << "' in " << budget_path
-                  << "\n";
-        return 3;
+      const Budget budget = readBudget(budget_path, label);
+      const double ceiling = budget.ns_per_step * (1.0 + budget.headroom);
+      std::cout << "budget     : " << budget.ns_per_step << " ns/step  (ceiling " << ceiling
+                << " ns/step, +" << (budget.headroom * 100.0) << "% headroom)\n";
+      if (budget.max_output_bytes > 0) {
+        std::cout << "output cap : " << budget.max_output_bytes << " bytes\n";
       }
-      const double ceiling = budget_ns_per_step * (1.0 + headroom);
-      std::cout << "budget     : " << budget_ns_per_step << " ns/step  (ceiling " << ceiling
-                << " ns/step, +" << (headroom * 100.0) << "% headroom)\n";
       // Gate on the BEST (minimum) timing: it is the noise-floor estimate, so exceeding the ceiling
       // there is a real, reproducible regression rather than transient jitter.
       if (best_ns_per_step > ceiling) {
@@ -140,7 +146,12 @@ int main(int argc, char** argv) {
                   << ceiling << " ns/step\n";
         return 1;
       }
-      std::cout << "PERF OK: within budget.\n";
+      if (budget.max_output_bytes > 0 && output_bytes > budget.max_output_bytes) {
+        std::cerr << "FAIL: replay output regression — " << output_bytes << " bytes exceeds cap "
+                  << budget.max_output_bytes << " bytes\n";
+        return 1;
+      }
+      std::cout << "PERF OK: runtime and output are within budget.\n";
     }
     return 0;
   } catch (const std::exception& e) {

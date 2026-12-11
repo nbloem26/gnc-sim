@@ -38,10 +38,37 @@ def test_shipped_models_discovered():
 
 
 def test_every_shipped_model_has_a_row():
-    """No shipped model may lack a V&V-matrix row."""
+    """No shipped model may lack a V&V-matrix row in the correct registry family."""
     report = vnv.check_consistency()
     missing = [p for p in report.problems if "has no V&V-matrix row" in p]
     assert not missing, "models without a matrix row:\n" + "\n".join(missing)
+
+
+def test_every_shipped_model_has_docs_entry() -> None:
+    """Every registry model, including entities, is explicitly visible in MODELS.md."""
+    report = vnv.check_consistency()
+    missing = [p for p in report.problems if "docs/MODELS.md" in p]
+    assert not missing, "models without documentation:\n" + "\n".join(missing)
+
+
+def test_initial_entity_models_have_validation_docs() -> None:
+    """The three initial vehicle domains have dedicated, complete credibility sections."""
+    from pathlib import Path
+
+    text = (Path(__file__).resolve().parents[2] / "docs" / "MODELS.md").read_text()
+    for model in (
+        "fixed_wing_3dof",
+        "kinematic_bicycle",
+        "surface_vessel_kinematic",
+    ):
+        heading = f"### `{model}`"
+        assert heading in text, f"docs/MODELS.md has no dedicated heading for {model}"
+        section = text[text.rindex(heading) :]
+        section = section.split("\n### ", 1)[0].split("\n## ", 1)[0]
+        assert "Validity envelope" in section or "Validity excludes" in section
+        assert "Unsupported" in section or "Unsupported:" in section
+        assert "tolerance" in section
+        assert "Evidence:" in section
 
 
 def test_golden_keys_resolve():

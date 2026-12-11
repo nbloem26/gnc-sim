@@ -37,17 +37,17 @@ def _load_tiers() -> dict:
 def test_every_shipped_model_is_tiered() -> None:
     """Each model the registry resolves must be classified into a tier in tiers.json."""
     tiers = _load_tiers()
-    classified: dict[str, str] = {}
-    for family in tiers["models"].values():
-        for key, tier in family.items():
-            assert tier in _VALID_TIERS, f"model '{key}' has unknown tier '{tier}'"
-            classified[key] = tier
+    classified: dict[tuple[str, str], str] = {}
+    for family, models in tiers["models"].items():
+        for key, tier in models.items():
+            assert tier in _VALID_TIERS, f"model '{family}:{key}' has unknown tier '{tier}'"
+            classified[(family, key)] = tier
 
     shipped = parse_shipped_models()
     missing = []
     for family, keys in shipped.items():
         for key in keys:
-            if key not in classified:
+            if (family, key) not in classified:
                 missing.append(f"{family}:{key}")
     assert not missing, (
         "shipped models with no tier in configs/tiers.json (add them to the manifest "
@@ -58,12 +58,13 @@ def test_every_shipped_model_is_tiered() -> None:
 def test_tier_manifest_lists_no_phantom_models() -> None:
     """tiers.json must not classify a model the registry no longer ships."""
     tiers = _load_tiers()
-    shipped_keys = {k for keys in parse_shipped_models().values() for k in keys}
+    shipped = parse_shipped_models()
+    shipped_pairs = {(family, key) for family, keys in shipped.items() for key in keys}
     phantom = []
-    for family in tiers["models"].values():
-        for key in family:
-            if key not in shipped_keys:
-                phantom.append(key)
+    for family, models in tiers["models"].items():
+        for key in models:
+            if (family, key) not in shipped_pairs:
+                phantom.append(f"{family}:{key}")
     assert not phantom, f"tiers.json classifies models not in the registry: {phantom}"
 
 
@@ -99,6 +100,22 @@ def test_config_models_reference_real_fast_models() -> None:
         )
         for m in models:
             assert m in fast_models, f"config_models['{name}'] lists non-fast model '{m}'"
+
+
+def test_entity_config_model_claims_match_the_fixture() -> None:
+    """Schema-v2 fast configs must exercise exactly the Entity models they claim to cover."""
+    tiers = _load_tiers()
+    entity_models = set(tiers["models"].get("Entity", {}))
+    for name in tiers["fast_tier_configs"]:
+        config = json.loads((CONFIG_DIR / f"{name}.json").read_text())
+        if config.get("schema_version") != 2:
+            continue
+        actual = {entity["model"] for entity in config.get("entities", [])}
+        claimed = set(tiers.get("config_models", {}).get(name, [])) & entity_models
+        assert claimed == actual, (
+            f"fast config '{name}' entity models do not match config_models: "
+            f"claimed={sorted(claimed)}, actual={sorted(actual)}"
+        )
 
 
 def test_all_manifest_configs_exist() -> None:
