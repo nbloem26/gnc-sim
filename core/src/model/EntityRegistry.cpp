@@ -3,6 +3,7 @@
 #include <stdexcept>
 #include <utility>
 
+#include "gncsim/model/Aircraft6dof.hpp"
 #include "gncsim/model/FixedWing.hpp"
 #include "gncsim/model/KinematicBicycle.hpp"
 #include "gncsim/model/SurfaceVessel.hpp"
@@ -141,6 +142,47 @@ std::unique_ptr<IEntityModel> EntityModelRegistry::create(const EntityConfig& en
     }
     if (metadata.fidelity_tier != tier) {
       throw std::invalid_argument("entity model 'fixed_wing_3dof' is tier '" +
+                                  metadata.fidelity_tier + "', not '" + tier + "'");
+    }
+    return model;
+  }
+  if (entity.model == "fixed_wing_6dof") {
+    const std::string archetype =
+        entity.initial.archetype.empty() ? "generic_transport" : entity.initial.archetype;
+    Aircraft6dofParameters parameters = aircraft6dofArchetype(archetype);
+    const auto apply = [](double value, double& target) {
+      if (value != -1.0) target = value;
+    };
+    apply(entity.initial.min_speed_mps, parameters.min_speed_mps);
+    apply(entity.initial.max_speed_mps_6dof, parameters.max_speed_mps);
+    apply(entity.initial.mass_kg, parameters.mass_kg);
+    apply(entity.initial.ixx_kgm2, parameters.ixx_kgm2);
+    apply(entity.initial.iyy_kgm2, parameters.iyy_kgm2);
+    apply(entity.initial.izz_kgm2, parameters.izz_kgm2);
+    parameters.ixy_kgm2 = entity.initial.ixy_kgm2;
+    parameters.ixz_kgm2 = entity.initial.ixz_kgm2;
+    parameters.iyz_kgm2 = entity.initial.iyz_kgm2;
+    apply(entity.initial.ref_area_m2, parameters.ref_area_m2);
+    apply(entity.initial.ref_length_m, parameters.ref_length_m);
+    apply(entity.initial.cd0, parameters.cd0);
+    apply(entity.initial.cl_alpha_1rad, parameters.cl_alpha_1rad);
+    apply(entity.initial.cm_alpha_1rad, parameters.cm_alpha_1rad);
+    apply(entity.initial.cm_q_1rad, parameters.cm_q_1rad);
+    apply(entity.initial.cl_p_1rad, parameters.cl_p_1rad);
+    apply(entity.initial.thrust_n, parameters.thrust_n);
+    apply(entity.initial.actuator_time_constant_s, parameters.actuator_time_constant_s);
+    apply(entity.initial.actuator_deflection_limit_rad, parameters.actuator_deflection_limit_rad);
+    apply(entity.initial.actuator_rate_limit_radps, parameters.actuator_rate_limit_radps);
+    apply(entity.initial.control_effectiveness_nm_per_rad,
+          parameters.control_effectiveness_nm_per_rad);
+    auto model = std::make_unique<Aircraft6dofEntityModel>(archetype, parameters);
+    const auto metadata = model->metadata();
+    if (metadata.supported_frame != frame) {
+      throw std::invalid_argument("entity model 'fixed_wing_6dof' does not support frame '" +
+                                  frame + "'");
+    }
+    if (metadata.fidelity_tier != tier) {
+      throw std::invalid_argument("entity model 'fixed_wing_6dof' is tier '" +
                                   metadata.fidelity_tier + "', not '" + tier + "'");
     }
     return model;

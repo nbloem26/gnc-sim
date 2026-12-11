@@ -529,6 +529,34 @@ struct EntityInitialConfig {
   double max_turn_radps = 0.25;
   double current_east_mps = 0.0;
   double current_north_mps = 0.0;
+
+  // Generic fixed-wing 6DOF entity (issue #151). A sentinel of -1 selects the archetype default.
+  // These fields are deliberately independent of interceptor 6DOF VehicleConfig.
+  double min_speed_mps = -1.0;
+  double max_speed_mps_6dof = -1.0;
+  double angle_of_attack_rad = 0.0;
+  double mass_kg = -1.0;
+  double ixx_kgm2 = -1.0;
+  double iyy_kgm2 = -1.0;
+  double izz_kgm2 = -1.0;
+  double ixy_kgm2 = 0.0;
+  double ixz_kgm2 = 0.0;
+  double iyz_kgm2 = 0.0;
+  double ref_area_m2 = -1.0;
+  double ref_length_m = -1.0;
+  double cd0 = -1.0;
+  double cl_alpha_1rad = -1.0;
+  double cm_alpha_1rad = -1.0;
+  double cm_q_1rad = -1.0;
+  double cl_p_1rad = -1.0;
+  double thrust_n = -1.0;
+  double roll_deflection_rad = 0.0;
+  double pitch_deflection_rad = 0.0;
+  double yaw_deflection_rad = 0.0;
+  double actuator_time_constant_s = -1.0;
+  double actuator_deflection_limit_rad = -1.0;
+  double actuator_rate_limit_radps = -1.0;
+  double control_effectiveness_nm_per_rad = -1.0;
 };
 
 struct EntityConfig {
@@ -542,6 +570,7 @@ struct SimConfig {
   int schema_version = 1;
   std::string scenario_id;
   std::string frame = "enu-wgs84";
+  std::string fidelity_tier = "fast";  // "fast" | "hifi" for heterogeneous entity models
   double start_time_s = 0.0;
   std::vector<EntityConfig> entities;
 

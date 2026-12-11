@@ -1,5 +1,20 @@
 {
   "cases": {
+    "aircraft_6dof": {
+      "kind": "single",
+      "mc_cases": 0,
+      "metrics": {
+        "entity_final_vx_mps": 70.0,
+        "entity_final_vy_mps": 0.0,
+        "entity_final_vz_mps": 2.5579538487375143e-15,
+        "entity_final_x_m": 1400.0000000000518,
+        "entity_final_y_m": 0.0,
+        "entity_final_z_m": 1000.0,
+        "num_frames": 2001.0
+      },
+      "schema_version": 2,
+      "seed": 151
+    },
     "ballistic_round": {
       "kind": "single",
       "mc_cases": 0,

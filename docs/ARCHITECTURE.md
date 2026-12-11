@@ -93,6 +93,7 @@ Where a model has both, **config selects the tier**. The formalized fast/hi-fi p
 | Family | fast | hi-fi |
 |---|---|---|
 | Dynamics | `3dof`, `6dof` | `6dof_hifi` (full inertia tensor + gyroscopic coupling) |
+| Fixed-wing entity | `fixed_wing_3dof` (bounded kinematics) | `fixed_wing_6dof` (rigid body, aero, actuators; native golden only) |
 | Navigation | `alpha_beta`, `ekf` | `imm` (interacting multiple model) |
 | Sensor | `radar`, `ir` | `radar_pheno`, `ir_pheno` (signal→CFAR phenomenology front-end) |
 | Environment | `flat`, `round` (central gravity) | `round` + EGM gravity / extended atmosphere (`ballistic_round_hifi`) |
