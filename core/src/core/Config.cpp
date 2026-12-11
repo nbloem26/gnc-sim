@@ -106,8 +106,8 @@ SimConfig loadConfigFromString(const std::string& json_text) {
       if (!ids.insert(e.entity_id).second) {
         throw std::runtime_error("duplicate entity_id '" + e.entity_id + "'");
       }
-      if (e.kind != "aircraft" && e.kind != "ground_vehicle" && e.kind != "surface_vessel" &&
-          e.kind != "spacecraft" && e.kind != "test") {
+      if (e.kind != "aircraft" && e.kind != "rotorcraft" && e.kind != "ground_vehicle" &&
+          e.kind != "surface_vessel" && e.kind != "spacecraft" && e.kind != "test") {
         throw std::runtime_error("unknown entity kind '" + e.kind + "'");
       }
       if (e.model.empty()) throw std::runtime_error("entity model must be non-empty");
@@ -133,6 +133,7 @@ SimConfig loadConfigFromString(const std::string& json_text) {
       e.initial.flight_path_angle_rad = get_or<double>(initial, "flight_path_angle_rad", 0.0);
       e.initial.desired_speed_mps = get_or<double>(initial, "desired_speed_mps", -1.0);
       e.initial.desired_heading_rad = get_or<double>(initial, "desired_heading_rad", -1.0);
+      e.initial.desired_heading_rad_set = initial.contains("desired_heading_rad");
       e.initial.desired_fpa_rad = get_or<double>(initial, "desired_fpa_rad", -1.0);
       e.initial.wheelbase_m = get_or<double>(initial, "wheelbase_m", e.initial.wheelbase_m);
       e.initial.max_steering_rad =
@@ -146,6 +147,9 @@ SimConfig loadConfigFromString(const std::string& json_text) {
           get_or<double>(initial, "max_turn_radps", e.initial.max_turn_radps);
       e.initial.current_east_mps = get_or<double>(initial, "current_east_mps", 0.0);
       e.initial.current_north_mps = get_or<double>(initial, "current_north_mps", 0.0);
+      e.initial.desired_accel_e_mps2 = get_or<double>(initial, "desired_accel_e_mps2", 0.0);
+      e.initial.desired_accel_n_mps2 = get_or<double>(initial, "desired_accel_n_mps2", 0.0);
+      e.initial.desired_accel_up_mps2 = get_or<double>(initial, "desired_accel_up_mps2", 0.0);
       e.initial.min_speed_mps = get_or<double>(initial, "min_speed_mps", -1.0);
       e.initial.max_speed_mps_6dof = get_or<double>(initial, "max_speed_mps", -1.0);
       e.initial.angle_of_attack_rad = get_or<double>(initial, "angle_of_attack_rad", 0.0);
@@ -175,6 +179,11 @@ SimConfig loadConfigFromString(const std::string& json_text) {
           get_or<double>(initial, "actuator_rate_limit_radps", -1.0);
       e.initial.control_effectiveness_nm_per_rad =
           get_or<double>(initial, "control_effectiveness_nm_per_rad", -1.0);
+      e.initial.arm_m = get_or<double>(initial, "arm_m", -1.0);
+      e.initial.max_total_thrust_n = get_or<double>(initial, "max_total_thrust_n", -1.0);
+      e.initial.max_thrust_n = get_or<double>(initial, "max_thrust_n", -1.0);
+      e.initial.max_tilt_rad = get_or<double>(initial, "max_tilt_rad", -1.0);
+      e.initial.max_yaw_radps = get_or<double>(initial, "max_yaw_radps", -1.0);
       if (initial.contains("waypoints_m") && initial["waypoints_m"].is_array()) {
         for (const auto& waypoint : initial["waypoints_m"]) {
           if (!waypoint.is_array() || waypoint.size() != 3) {

@@ -54,9 +54,10 @@ EntityRuntimeState FixedWingEntityModel::initialize(const EntityConfig& entity) 
     state.desired_speed_mps =
         clamp(state.speed_mps, archetype_.min_speed_mps, archetype_.max_speed_mps);
   }
-  state.desired_heading_rad = entity.initial.desired_heading_rad >= 0.0
-                                  ? entity.initial.desired_heading_rad
-                                  : state.heading_rad;
+  state.desired_heading_rad =
+      entity.initial.desired_heading_rad_set || entity.initial.desired_heading_rad >= 0.0
+          ? entity.initial.desired_heading_rad
+          : state.heading_rad;
   state.desired_fpa_rad = entity.initial.desired_fpa_rad >= 0.0 ? entity.initial.desired_fpa_rad
                                                                 : state.flight_path_angle_rad;
   state.archetype = archetype_.name;

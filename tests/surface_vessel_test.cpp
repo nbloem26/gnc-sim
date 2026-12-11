@@ -58,6 +58,24 @@ TEST(SurfaceVessel, ConstantCurrentAdvection) {
   EXPECT_NEAR(state.position_m.y, -1.0, 1e-12);
 }
 
+TEST(SurfaceVessel, NegativeDesiredHeadingFromConfigIsHonoredAsPresent) {
+  const SimConfig config = loadConfigFromString(R"({
+    "schema_version":2,"scenario_id":"negative-heading-vessel","frame":"enu-wgs84",
+    "end_time_s":1.0,"dt_s":0.01,
+    "entities":[{"entity_id":"boat","kind":"surface_vessel",
+      "model":"surface_vessel_kinematic",
+      "initial":{"position_m":[0,0,0],"velocity_mps":[10,0,0],
+                  "desired_speed_mps":10,"desired_heading_rad":-0.5}}]})");
+  ASSERT_EQ(config.entities.size(), 1u);
+  EXPECT_TRUE(config.entities[0].initial.desired_heading_rad_set);
+
+  SurfaceVesselEntityModel model;
+  EntityRuntimeState state = model.initialize(config.entities[0]);
+  EXPECT_DOUBLE_EQ(state.desired_heading_rad, -0.5);
+  state = model.update(state, 1.0);
+  EXPECT_LT(state.heading_rad, 0.0);
+}
+
 TEST(SurfaceVessel, SpeedSaturationAndRegistry) {
   SurfaceVesselParameters parameters;
   parameters.max_speed_mps = 12.0;

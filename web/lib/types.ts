@@ -175,7 +175,7 @@ export interface SimulationEvent {
 
 export interface EntityResult {
   entity_id: string;
-  kind: 'aircraft' | 'ground_vehicle' | 'surface_vessel' | 'spacecraft';
+  kind: 'aircraft' | 'rotorcraft' | 'ground_vehicle' | 'surface_vessel' | 'spacecraft';
   model: string;
   start_index: number;
   terminal: EntityTerminalState | null;

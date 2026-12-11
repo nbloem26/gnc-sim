@@ -6,6 +6,7 @@
 #include "gncsim/model/Aircraft6dof.hpp"
 #include "gncsim/model/FixedWing.hpp"
 #include "gncsim/model/KinematicBicycle.hpp"
+#include "gncsim/model/Quadrotor.hpp"
 #include "gncsim/model/SurfaceVessel.hpp"
 
 namespace gncsim {
@@ -77,6 +78,23 @@ class PassthroughEntityModel final : public IEntityModel {
   std::string model_id_;
 };
 
+void validateCompatibility(const EntityConfig& entity, const IEntityModel& model,
+                           const std::string& frame, const std::string& tier) {
+  const EntityModelMetadata metadata = model.metadata();
+  if (metadata.domain != entity.kind) {
+    throw std::invalid_argument("entity model '" + entity.model + "' requires kind '" +
+                                metadata.domain + "', not '" + entity.kind + "'");
+  }
+  if (metadata.supported_frame != frame) {
+    throw std::invalid_argument("entity model '" + entity.model + "' does not support frame '" +
+                                frame + "'");
+  }
+  if (metadata.fidelity_tier != tier) {
+    throw std::invalid_argument("entity model '" + entity.model + "' is tier '" +
+                                metadata.fidelity_tier + "', not '" + tier + "'");
+  }
+}
+
 class ConstantVelocityTestModel final : public IEntityModel {
  public:
   EntityModelMetadata metadata() const override {
@@ -120,30 +138,30 @@ std::unique_ptr<IEntityModel> EntityModelRegistry::create(const EntityConfig& en
                                                           const std::string& tier) const {
   if (entity.model == "stationary_test") {
     auto model = std::make_unique<StationaryTestModel>();
-    const auto metadata = model->metadata();
-    if (metadata.supported_frame != frame) {
-      throw std::invalid_argument("entity model 'stationary_test' does not support frame '" +
-                                  frame + "'");
-    }
-    if (metadata.fidelity_tier != tier) {
-      throw std::invalid_argument("entity model 'stationary_test' is tier '" +
-                                  metadata.fidelity_tier + "', not '" + tier + "'");
-    }
+    validateCompatibility(entity, *model, frame, tier);
     return model;
   }
   if (entity.model == "fixed_wing_3dof") {
     const std::string archetype =
         entity.initial.archetype.empty() ? "transport" : entity.initial.archetype;
     auto model = std::make_unique<FixedWingEntityModel>(archetype);
-    const auto metadata = model->metadata();
-    if (metadata.supported_frame != frame) {
-      throw std::invalid_argument("entity model 'fixed_wing_3dof' does not support frame '" +
-                                  frame + "'");
-    }
-    if (metadata.fidelity_tier != tier) {
-      throw std::invalid_argument("entity model 'fixed_wing_3dof' is tier '" +
-                                  metadata.fidelity_tier + "', not '" + tier + "'");
-    }
+    validateCompatibility(entity, *model, frame, tier);
+    return model;
+  }
+  if (entity.model == "quadrotor_6dof") {
+    const std::string archetype =
+        entity.initial.archetype.empty() ? "small" : entity.initial.archetype;
+    QuadrotorArchetype parameters = quadrotorArchetype(archetype);
+    if (entity.initial.mass_kg != -1.0) parameters.mass_kg = entity.initial.mass_kg;
+    if (entity.initial.arm_m != -1.0) parameters.arm_m = entity.initial.arm_m;
+    if (entity.initial.max_thrust_n != -1.0) parameters.max_thrust_n = entity.initial.max_thrust_n;
+    if (entity.initial.max_total_thrust_n != -1.0)
+      parameters.max_total_thrust_n = entity.initial.max_total_thrust_n;
+    if (entity.initial.max_tilt_rad != -1.0) parameters.max_tilt_rad = entity.initial.max_tilt_rad;
+    if (entity.initial.max_yaw_radps != -1.0)
+      parameters.max_yaw_radps = entity.initial.max_yaw_radps;
+    auto model = std::make_unique<QuadrotorEntityModel>(parameters);
+    validateCompatibility(entity, *model, frame, tier);
     return model;
   }
   if (entity.model == "fixed_wing_6dof") {
@@ -176,15 +194,7 @@ std::unique_ptr<IEntityModel> EntityModelRegistry::create(const EntityConfig& en
     apply(entity.initial.control_effectiveness_nm_per_rad,
           parameters.control_effectiveness_nm_per_rad);
     auto model = std::make_unique<Aircraft6dofEntityModel>(archetype, parameters);
-    const auto metadata = model->metadata();
-    if (metadata.supported_frame != frame) {
-      throw std::invalid_argument("entity model 'fixed_wing_6dof' does not support frame '" +
-                                  frame + "'");
-    }
-    if (metadata.fidelity_tier != tier) {
-      throw std::invalid_argument("entity model 'fixed_wing_6dof' is tier '" +
-                                  metadata.fidelity_tier + "', not '" + tier + "'");
-    }
+    validateCompatibility(entity, *model, frame, tier);
     return model;
   }
   if (entity.model == "kinematic_bicycle") {
@@ -199,15 +209,7 @@ std::unique_ptr<IEntityModel> EntityModelRegistry::create(const EntityConfig& en
     parameters.max_accel_mps2 = entity.initial.max_accel_mps2 > 0.0 ? entity.initial.max_accel_mps2
                                                                     : parameters.max_accel_mps2;
     auto model = std::make_unique<KinematicBicycleEntityModel>(parameters);
-    const auto metadata = model->metadata();
-    if (metadata.supported_frame != frame) {
-      throw std::invalid_argument("entity model 'kinematic_bicycle' does not support frame '" +
-                                  frame + "'");
-    }
-    if (metadata.fidelity_tier != tier) {
-      throw std::invalid_argument("entity model 'kinematic_bicycle' is tier '" +
-                                  metadata.fidelity_tier + "', not '" + tier + "'");
-    }
+    validateCompatibility(entity, *model, frame, tier);
     return model;
   }
   if (entity.model == "surface_vessel_kinematic") {
@@ -217,45 +219,35 @@ std::unique_ptr<IEntityModel> EntityModelRegistry::create(const EntityConfig& en
     parameters.current_east_mps = entity.initial.current_east_mps;
     parameters.current_north_mps = entity.initial.current_north_mps;
     auto model = std::make_unique<SurfaceVesselEntityModel>(parameters);
-    const auto metadata = model->metadata();
-    if (metadata.supported_frame != frame) {
-      throw std::invalid_argument(
-          "entity model 'surface_vessel_kinematic' does not support frame '" + frame + "'");
-    }
-    if (metadata.fidelity_tier != tier) {
-      throw std::invalid_argument("entity model 'surface_vessel_kinematic' is tier '" +
-                                  metadata.fidelity_tier + "', not '" + tier + "'");
-    }
+    validateCompatibility(entity, *model, frame, tier);
     return model;
   }
   if (entity.model == "constant_velocity_test") {
     auto model = std::make_unique<ConstantVelocityTestModel>();
-    const auto metadata = model->metadata();
-    if (metadata.supported_frame != frame) {
-      throw std::invalid_argument("entity model 'constant_velocity_test' does not support frame '" +
-                                  frame + "'");
-    }
-    if (metadata.fidelity_tier != tier) {
-      throw std::invalid_argument("entity model 'constant_velocity_test' is tier '" +
-                                  metadata.fidelity_tier + "', not '" + tier + "'");
-    }
+    validateCompatibility(entity, *model, frame, tier);
     return model;
   }
   throw std::invalid_argument("unknown entity model ID '" + entity.model + "'");
 }
 
 std::vector<EntityModelMetadata> EntityModelRegistry::metadata() const {
-  return {{"fixed_wing_3dof", "aircraft", "position_m velocity_mps", "enu-wgs84", "fast",
-           "tests/entity_lifecycle_test.cpp"},
-          {"surface_vessel_kinematic", "surface_vessel",
-           "position_m velocity_mps heading_rad speed_mps", "enu-wgs84", "fast",
-           "tests/surface_vessel_test.cpp"},
-          {"kinematic_bicycle", "ground_vehicle", "position_m velocity_mps heading_rad speed_mps",
-           "enu-wgs84", "fast", "tests/entity_lifecycle_test.cpp"},
-          {"stationary_test", "test", "position_m velocity_mps", "enu-wgs84", "fast",
-           "tests/entity_lifecycle_test.cpp"},
-          {"constant_velocity_test", "test", "position_m velocity_mps", "enu-wgs84", "fast",
-           "tests/entity_lifecycle_test.cpp"}};
+  return {
+      {"fixed_wing_3dof", "aircraft", "position_m velocity_mps", "enu-wgs84", "fast",
+       "tests/entity_lifecycle_test.cpp"},
+      {"fixed_wing_6dof", "aircraft", "position_m velocity_mps attitude angular_velocity_radps",
+       "enu-wgs84", "hifi", "tests/aircraft_6dof_test.cpp"},
+      {"quadrotor_6dof", "rotorcraft",
+       "position_m velocity_mps roll_rad pitch_rad yaw_rad angular_velocity_radps rotor_thrust_n",
+       "enu-wgs84", "fast", "tests/quadrotor_test.cpp"},
+      {"surface_vessel_kinematic", "surface_vessel",
+       "position_m velocity_mps heading_rad speed_mps", "enu-wgs84", "fast",
+       "tests/surface_vessel_test.cpp"},
+      {"kinematic_bicycle", "ground_vehicle", "position_m velocity_mps heading_rad speed_mps",
+       "enu-wgs84", "fast", "tests/entity_lifecycle_test.cpp"},
+      {"stationary_test", "test", "position_m velocity_mps", "enu-wgs84", "fast",
+       "tests/entity_lifecycle_test.cpp"},
+      {"constant_velocity_test", "test", "position_m velocity_mps", "enu-wgs84", "fast",
+       "tests/entity_lifecycle_test.cpp"}};
 }
 
 }  // namespace gncsim
