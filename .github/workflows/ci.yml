@@ -138,13 +138,11 @@ jobs:
           name: web-out
           path: web/out
 
-  # --- Per-step cost budget (issue #53). ADDITIVE: a Release build of the perf benchmark
-  # (apps/bench) measures ns/step for the named scenarios and FAILS if any exceeds the committed
-  # budget (configs/perf_budget.json) plus its generous headroom. The headroom absorbs CI-runner
-  # variance, so the gate catches genuine regressions (e.g. losing the frames.reserve() that took
-  # homing_3dof from ~290 to ~94 ns/step), not jitter. Touches no other job. ---
-  perf-budget:
-    name: Per-step cost budget (ns/step regression gate)
+  # --- Repeated performance trends (issues #53/#160). Timings are informational; the native and
+  # WASM correctness jobs above remain independent hard gates. WASM timing is covered on the
+  # self-hosted runner, where its hardware metadata remains stable across runs.
+  perf-benchmarks:
+    name: Performance trends (non-gating timing)
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
@@ -154,16 +152,20 @@ jobs:
         run: |
           cmake -S . -B build-perf -DCMAKE_BUILD_TYPE=Release
           cmake --build build-perf -j"$(nproc)" --target gncsim-bench
-      - name: Check per-step cost against budget
+      - name: Measure repeated native workloads
         run: |
-          set -e
-          for label in homing_3dof homing_6dof_hifi ballistic_round entity_lifecycle; do
-            ./build-perf/apps/bench/gncsim-bench \
-              --config "configs/${label}.json" \
-              --budget configs/perf_budget.json \
-              --label "${label}" \
-              --iters 300 --warmup 30
-          done
+          python3 scripts/run-perf-benchmarks.py --skip-wasm --output runs/perf/current.json
+      - name: Verify synthetic slowdown detector
+        run: |
+          python3 -m postproc.gncpost.perf runs/perf/current.json runs/perf/current.json \
+            --synthetic-slowdown 1.5 --assert-detected --report runs/perf/synthetic-slowdown.md
+      - name: Upload performance trend artifacts
+        uses: actions/upload-artifact@v5
+        with:
+          name: performance-trends-native
+          path: |
+            runs/perf/current.json
+            runs/perf/synthetic-slowdown.md
 
   # --- Test-depth jobs (issue #51). All ADDITIVE: each builds the tests in a separate build dir
   # behind an opt-in CMake flag, so the default `native` job above is untouched. ---

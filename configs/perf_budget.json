@@ -1,5 +1,5 @@
 {
-  "_comment": "Per-step cost and replay-output budgets (issues #53/#150). Runtime values are nanoseconds PER INTEGRATION STEP for runSimulation, measured by apps/bench as the BEST (minimum) over many iterations. Runtime fails above budget * (1 + headroom). Replay output is the compact SimResult JSON byte count and fails above max_output_bytes. The entity_lifecycle baseline was measured at ~145 ns/step and 31,979 bytes locally; its 500 ns/step budget and 100,000-byte ceiling retain margin for shared CI runners and platform-specific JSON formatting. Re-baseline only with measured evidence.",
+  "_comment": "Per-step cost and replay-output budgets (issues #53/#150). Runtime values are nanoseconds PER INTEGRATION STEP measured as the best over repeated iterations. They are now informational trend baselines by default; --enforce-budget opts in to a developer hard gate. Replay output is the compact SimResult JSON byte count and remains a correctness/size gate above max_output_bytes. Re-baseline runtime values only with matching metadata and measured repeated-run evidence.",
   "headroom": 1.0,
   "replay_workloads": {
     "entity_lifecycle": {
