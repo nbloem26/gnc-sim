@@ -8,17 +8,23 @@ directory. SQLite from the Python standard library is the only runtime dependenc
 
 - **campaigns / cases** preserve the issue-#43 API and each case in `summary.csv` shape.
 - **runs** represent distinct single executions or campaigns. Equal content/config hashes are still
-  separate rows.
+  separate rows; this includes every declarative DOE case.
+- **studies / study_cases** represent a distinct execution of a DOE plan. `spec_hash` is a stable
+  query/index of the plan, not an execution or deduplication key. Each study owns a unique
+  experiment and its case rows reference individual `runs` records.
 - **experiments** group related runs and retain a canonical JSON specification plus tags. Reusing a
   name is allowed only with identical description, specification, and tags; conflicts are rejected.
 - **run_tags / experiment_tags** provide exact, repeatable filter terms.
 - **artifacts** index external paths, optional canonical SHA-256 hashes, and nonnegative byte sizes;
   artifact data is never copied into SQLite. Supplied metadata must match an existing local file.
 - **schema_migrations** records additive migrations. Opening a legacy campaign-only v1 database
-  creates v2 tables and backfills one campaign run per existing campaign.
+  creates the v2 registry tables and v3 DOE study tables, then applies v4 claim-token/generation
+  fencing, and backfills one campaign run per existing campaign.
 
 A run stores the normalized config JSON, config hash, seed, scenario/model, model tier, Git revision
 and dirty state, config schema version, status, timestamps, and optional experiment/campaign links.
+For a dirty worktree, `git_version` includes a deterministic content fingerprint of the tracked diff
+and all untracked file contents, so two different dirty snapshots cannot resume as one provenance.
 
 ## Python API
 
@@ -66,7 +72,12 @@ leave a success-shaped partial row.
 
 A status of `pending`, `queued`, or `running` is non-terminal. After the caller has confirmed that its
 writers are gone, `recover_interrupted_runs()` explicitly marks remaining active rows `interrupted`;
-opening a database does not guess that another process stopped.
+opening a database does not guess that another process stopped. DOE cases use the separate
+`claim_next_study_case` lease protocol: a unique opaque token and monotonically increasing lease
+generation are recorded atomically before output is created, and completion verifies both plus
+expiry. Owner labels are diagnostic only. `recover_stale_study_claims()` returns expired claims to
+queued state; token/generation staging paths and fenced completion prevent stale writers—even when
+reusing the same owner label—from overwriting or completing a later claim.
 
 ## CLI
 

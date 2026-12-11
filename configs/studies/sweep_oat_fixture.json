@@ -1,0 +1,24 @@
+{
+  "schema_version": 1,
+  "name": "small-homing-oat",
+  "base_config": "../homing_3dof.json",
+  "method": "oat",
+  "parameters": [
+    {
+      "path": "vehicle.launch_speed",
+      "unit": "mps",
+      "levels": [850.0, 900.0, 950.0]
+    },
+    {
+      "path": "guidance.nav_constant",
+      "bounds": [3.0, 5.0],
+      "levels": 3
+    }
+  ],
+  "case_count": 5,
+  "seed": 202604,
+  "resource_limits": {
+    "max_cases": 100,
+    "max_workers": 2
+  }
+}

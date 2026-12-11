@@ -12,6 +12,7 @@ Submodules:
     validate     — analytic validation harness (runs the native CLI)
     montecarlo   — CEP / dispersion analysis of a Monte-Carlo summary
     rundb        — SQLite run database: queryable campaigns + provenance (issue #43)
+    sweep        — declarative grid/OAT/Sobol DOE plans + resumable run registry (issue #156)
     loop_closure — re-derive IMU noise from sim output (fidelity proof)
     uq           — bootstrap CIs, Sobol, trajectory dispersion bands (issues #33/#49)
     vnv          — V&V-matrix consistency tooling (issue #34)

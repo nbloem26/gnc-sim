@@ -331,7 +331,7 @@ def test_legacy_campaign_database_is_migrated_additively(tmp_path) -> None:
         assert run.git_revision == "abc1234"
         assert run.git_dirty is True
         assert db.get_campaign(1).num_cases == 1
-        assert db._conn.execute("PRAGMA user_version").fetchone()[0] == 2
+        assert db._conn.execute("PRAGMA user_version").fetchone()[0] == 4
 
 
 def test_filtering_is_stable_and_uses_all_requested_tags() -> None:
