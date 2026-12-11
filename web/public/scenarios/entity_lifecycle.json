@@ -15,6 +15,18 @@
       "initial": { "archetype": "transport", "position_m": [1000.0, 500.0, 3000.0], "velocity_mps": [100.0, 20.0, 5.0] }
     },
     {
+      "entity_id": "quadrotor-small",
+      "kind": "rotorcraft",
+      "model": "quadrotor_6dof",
+      "initial": { "archetype": "small", "position_m": [200.0, 100.0, 100.0], "velocity_mps": [0.0, 0.0, 0.0] }
+    },
+    {
+      "entity_id": "quadrotor-utility",
+      "kind": "rotorcraft",
+      "model": "quadrotor_6dof",
+      "initial": { "archetype": "utility", "position_m": [-200.0, 100.0, 100.0], "velocity_mps": [0.0, 0.0, 0.0] }
+    },
+    {
       "entity_id": "ground-1",
       "kind": "ground_vehicle",
       "model": "kinematic_bicycle",
