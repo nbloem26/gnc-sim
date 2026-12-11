@@ -1,0 +1,22 @@
+{
+  "schema_version": 1,
+  "scenario": "interpolation-coarse",
+  "model": "3dof",
+  "seed": 101,
+  "dt": 1.0,
+  "t_end": 2.0,
+  "intercept": false,
+  "miss_distance": 120.0,
+  "intercept_time": 0.0,
+  "git_sha": "fixture-coarse",
+  "origin": { "lat0_deg": 28.4889, "lon0_deg": -80.5778, "alt0_m": 0.0 },
+  "series": {
+    "t": [0.0, 1.0, 2.0],
+    "veh_x": [0.0, 100.0, 200.0],
+    "veh_y": [0.0, 10.0, 20.0],
+    "veh_z": [0.0, 50.0, 100.0],
+    "tgt_x": [500.0, 450.0, 400.0],
+    "tgt_y": [20.0, 20.0, 20.0],
+    "tgt_z": [120.0, 110.0, 100.0]
+  }
+}

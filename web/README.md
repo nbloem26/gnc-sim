@@ -57,3 +57,38 @@ artifact is missing or fails to load, it transparently falls back to mock mode.
 
 Plotly and Leaflet are dynamically imported client-side (`ssr: false`) to avoid
 SSR `window` errors during static export.
+
+## Multi-run replay
+
+The **Multi-run Replay** tab compares up to four completed result JSON files. Runs can be
+loaded from explicit file inputs or from this browser's IndexedDB-backed local registry; this is
+not a hosted/shared registry. Current runs and imported files are cached locally with their source,
+git revision, schema version, and file provenance. A missing URL run is reported rather than
+silently ignored. The tab includes two bundled fixtures with different sample grids, and works in
+mock mode without a WASM build.
+
+All overlays use one simulation clock. Position, velocity, and scalar channels are linearly
+interpolated; angles use shortest-path interpolation; discrete channels hold the preceding sample;
+the selected time is clamped to the combined replay interval and channels are never extrapolated.
+Run IDs determine stable colors. URL parameters `runs`, `time`, `layers`, `selected`, and
+`tab=multirun` restore a locally resolvable selection.
+
+### Registry adapter assumptions (#155)
+
+The browser never opens the Python/SQLite database directly. The local adapter deliberately mirrors
+issue #155's run identity/provenance (`run_id`, name, scenario/model, seed, `config_hash`,
+`git_revision`/dirty state, schema version, status, and artifact references), but materializes a
+resolved result in IndexedDB. A future SQLite bridge should therefore implement
+`list()/resolve(id)`, preserve newest-`run_id` ordering, and return a success-run plus readable
+`result`/manifest artifacts; raw SQLite paths remain outside the web contract. Registry-level transport accepts the named `{schema_version: 2, runs: [...]}` form and the exact
+bare `RunMeta` array/object emitted by #155 CLI list/show. Browser transport may supplement an artifact with
+optional `payload`; that field is transport-only and must not become a RunDB field. Path-only or
+later-missing artifacts are reported per run as `missing`, malformed inline payloads as `corrupt`,
+and a corrupt registry document fails as a whole. Artifacts remain external file references in
+RunDB, and telemetry is not duplicated in its SQLite index. The current in-browser cache preserves
+the same isolation while #155 is unmerged.
+
+JSON and CSV exports include the selected time, channel names and units, source provenance, git
+revision, schema version, result metrics, and interpolated channel values. `npm run test:multirun`
+checks interpolation across the bundled grids, the four-run bound, corruption handling, stable
+identity, and URL round-trips. Cesium and Plotly remain behind the active, dynamically loaded tab.

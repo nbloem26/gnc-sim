@@ -8,7 +8,8 @@
     "prebuild": "node scripts/sync-scenarios.mjs && node scripts/copy-cesium-assets.mjs",
     "build": "next build",
     "start": "next start",
-    "lint": "next lint"
+    "lint": "next lint",
+    "test:multirun": "tsc -p tests/tsconfig.multirun.json && node --test tests/multirun.test.cjs"
   },
   "dependencies": {
     "cesium": "1.140.0",
