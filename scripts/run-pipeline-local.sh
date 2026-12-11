@@ -78,16 +78,12 @@ npm ci
 npm run build
 cd "$ROOT"
 
-run_step "Perf budget"
+run_step "Performance trends"
 cmake -S . -B build-perf -DCMAKE_BUILD_TYPE=Release
 cmake --build build-perf -j"$(nproc)" --target gncsim-bench
-for label in homing_3dof homing_6dof_hifi ballistic_round entity_lifecycle; do
-  ./build-perf/apps/bench/gncsim-bench \
-    --config "configs/${label}.json" \
-    --budget configs/perf_budget.json \
-    --label "${label}" \
-    --iters 300 --warmup 30
-done
+"$PYTHON" scripts/run-perf-benchmarks.py --output runs/perf/current.json
+"$PYTHON" -m postproc.gncpost.perf runs/perf/current.json runs/perf/current.json \
+  --synthetic-slowdown 1.5 --assert-detected --report runs/perf/synthetic-slowdown.md
 
 run_step "Sanitizers"
 cmake -S . -B build-asan -DCMAKE_BUILD_TYPE=Debug \
