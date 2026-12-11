@@ -14,6 +14,7 @@ postproc/
     plots.py               # trajectory / states / guidance / miss-distance figures
     validate.py            # 4 analytic checks (ballistic, v_term, USSA76, PN intercept)
     montecarlo.py          # CEP / dispersion stats from a summary.csv
+    rundb.py               # SQLite run/experiment registry + campaign storage
     loop_closure.py        # re-derive IMU noise from sim output (fidelity proof)
   notebooks/               # 01 single run · 02 validation · 03 Monte-Carlo / CEP
   tests/                   # pytest: loaders, atmosphere/v_term math, Allan recovery, loop-closure
@@ -38,7 +39,13 @@ python -m pytest postproc/tests -q
 
 # Regenerate every figure + copy to web/public/figures/:
 python postproc/make_figures.py
+
+# Register, inspect, and query reproducible runs/experiments:
+PYTHONPATH=postproc python -m gncpost.rundb --db runs/registry.db experiment-list
 ```
+
+See [the run registry guide](../docs/RUN_REGISTRY.md) for the additive schema, Python APIs,
+transactions/recovery, artifact handling, and campaign-CSV CLI workflow.
 
 ## What the validation proves
 
