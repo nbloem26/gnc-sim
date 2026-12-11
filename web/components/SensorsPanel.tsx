@@ -10,7 +10,7 @@
 
 import { useMemo } from 'react';
 import type { Data } from 'plotly.js-dist-min';
-import type { SimResult } from '@/lib/types';
+import type { LegacySimResult } from '@/lib/types';
 import Plot from './Plot';
 
 const TRUE_COLOR = '#90cdf4';
@@ -33,7 +33,7 @@ interface Block {
   meas: number[];
 }
 
-export default function SensorsPanel({ result }: { result: SimResult }) {
+export default function SensorsPanel({ result }: { result: LegacySimResult }) {
   const s = result.series;
 
   const blocks = useMemo<Block[]>(() => {

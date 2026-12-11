@@ -7,11 +7,18 @@
  * function `run_sim(configJsonString) -> resultJsonString`.
  *
  * If the WASM artifact is absent (local dev without the CI build), we fall back
- * to fetching /sample_result.json so the entire UI remains usable. `isMockMode()`
- * reports which path is live so the UI can surface it.
+ * to the matching legacy or schema-v2 committed sample so the entire UI remains
+ * usable. `isMockMode()` reports which path is live so the UI can surface it.
  */
 
-import type { SimConfig, SimResult } from './types';
+import type {
+  EntitySimConfig,
+  EntitySimResult,
+  LegacySimConfig,
+  LegacySimResult,
+  SimConfig,
+  SimResult,
+} from './types';
 import { isSimError } from './types';
 
 // Emscripten module shape we depend on.
@@ -93,8 +100,9 @@ function getModule(): Promise<GncSimModule | null> {
   return modulePromise;
 }
 
-async function fetchSampleResult(): Promise<SimResult> {
-  const res = await fetch(SAMPLE_RESULT_URL);
+async function fetchSampleResult(schemaVersion?: number): Promise<SimResult> {
+  const url = schemaVersion === 2 ? '/sample_entity_result.json' : SAMPLE_RESULT_URL;
+  const res = await fetch(url);
   if (!res.ok) {
     throw new Error(`Failed to load fallback sample result (${res.status})`);
   }
@@ -105,9 +113,12 @@ async function fetchSampleResult(): Promise<SimResult> {
  * Run the simulation for a given config.
  *
  * Real mode: serializes the config, calls into WASM `run_sim`, parses the result.
- * Mock mode: returns the committed sample_result.json (the seed/config inputs are
- * ignored, but the UI still renders a real, contract-shaped trajectory).
+ * Mock mode: returns sample_entity_result.json for schema-v2 configs and the
+ * committed sample_result.json otherwise. Inputs are not dynamically simulated,
+ * but the UI still receives contract-shaped replay data.
  */
+export function runSim(config: EntitySimConfig): Promise<EntitySimResult>;
+export function runSim(config: LegacySimConfig): Promise<LegacySimResult>;
 export async function runSim(config: SimConfig): Promise<SimResult> {
   const mod = await getModule();
 
@@ -126,7 +137,7 @@ export async function runSim(config: SimConfig): Promise<SimResult> {
   }
 
   // Mock fallback.
-  return fetchSampleResult();
+  return fetchSampleResult(config.schema_version);
 }
 
 /**

@@ -1,7 +1,7 @@
 /**
  * Telemetry-explorer signal helpers.
  *
- * The result JSON exposes every channel as a columnar array under `SimResult.series`
+ * The result JSON exposes every channel as a columnar array under `LegacySimResult.series`
  * (one array per channel, all the same length as `series.t`). The explorer is
  * deliberately *data-driven* over whatever keys actually exist in `series` — newer
  * scenarios emit channels (e.g. discrim_*, track_*, thrust, selected_obj) that are
@@ -9,7 +9,7 @@
  * object at runtime rather than relying on the type.
  */
 
-import type { SimResult } from './types';
+import type { LegacySimResult } from './types';
 
 /** A plottable channel: numeric array keyed by name, excluding the time base `t`. */
 export interface Channel {
@@ -72,7 +72,7 @@ function isNumericArray(v: unknown): v is number[] {
  * Build the flat channel list from a result, excluding the time base. Channels
  * are returned in deterministic order (group order, then key alpha within group).
  */
-export function buildChannels(result: SimResult): Channel[] {
+export function buildChannels(result: LegacySimResult): Channel[] {
   const series = result.series as unknown as Record<string, unknown>;
   const channels: Channel[] = [];
   for (const key of Object.keys(series)) {
@@ -105,7 +105,7 @@ export function groupChannels(channels: Channel[]): SignalGroup[] {
 }
 
 /** The time base for a result (the `t` channel). */
-export function timeBase(result: SimResult): number[] {
+export function timeBase(result: LegacySimResult): number[] {
   return result.series.t;
 }
 

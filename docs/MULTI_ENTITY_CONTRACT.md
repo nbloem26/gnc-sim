@@ -172,3 +172,18 @@ Issue #129 implements the following minimal, non-dynamic migration:
 - No vehicle dynamics execute in this migration: the entity states are deterministic serialization
   fixtures with initial position/velocity preserved at every timestamp. Issue #130–#131 add frames
   and scheduled execution.
+
+## Web scenario authoring (issue #149)
+
+The web Author surface exposes only registry-backed fast-tier models: `fixed_wing_3dof`,
+`kinematic_bicycle`, and `surface_vessel_kinematic`. Users may load the mixed aircraft/car/boat
+preset, edit it through the form/globe paths, add or remove entities, and import/export a
+schema-v2 JSON document. Exported JSON is passed unchanged to the C++ core; the browser does not
+silently rename, substitute, or default models.
+
+Schema-v2 authoring uses `scenario_id`, `frame: "enu-wgs84"`, stable unique `entity_id` values,
+and contract unit fields (`position_m`, `velocity_mps`, `dt_s`, `end_time_s`). Unknown kinds,
+unknown models, duplicate IDs, invalid vectors, and unsupported frames fail visible validation
+before `runSim()` is called. In mock mode the Author can load the representative mixed fixture;
+in live WASM mode fast-tier entity models execute in the pure C++ core. Heavy Cesium playback and
+authoring stay lazy-mounted and the author controls wrap for narrow viewports.

@@ -28,7 +28,7 @@
  */
 
 import type { StudioDef, ParamValues, PlotSpec } from '../types';
-import type { SimConfig, SimResult } from '@/lib/types';
+import type { LegacySimConfig, LegacySimResult } from '@/lib/types';
 import { runSim, isMockMode, isResolved, warmUp } from '@/lib/wasmRunner';
 import { Prng } from '@/lib/prng';
 import {
@@ -56,15 +56,15 @@ const SOBOL_INPUT_NAMES = [
   'target pos Z',
 ];
 
-let basePromise: Promise<SimConfig> | null = null;
+let basePromise: Promise<LegacySimConfig> | null = null;
 
 /** Fetch (once, memoized) the baseline homing config the studio disperses. */
-function loadBaseConfig(): Promise<SimConfig> {
+function loadBaseConfig(): Promise<LegacySimConfig> {
   if (!basePromise) {
     basePromise = fetch(BASE_PRESET_URL)
       .then((res) => {
         if (!res.ok) throw new Error(`base preset ${res.status}`);
-        return res.json() as Promise<SimConfig>;
+        return res.json() as Promise<LegacySimConfig>;
       })
       .catch((e) => {
         basePromise = null;
@@ -82,13 +82,13 @@ interface Dispersion {
 
 /** One dispersed config from explicit per-input offsets (units carried in names). */
 function disperseConfigWith(
-  base: SimConfig,
+  base: LegacySimConfig,
   seed: number,
   dLaunchSpeedMps: number,
   dLaunchElevationDeg: number,
   dTargetXM: number,
   dTargetZM: number,
-): SimConfig {
+): LegacySimConfig {
   const [tx, ty, tz] = base.target.pos0;
   return {
     ...base,
@@ -103,9 +103,9 @@ function disperseConfigWith(
 }
 
 /** Run one case and return its miss distance [m] (NaN if the run failed). */
-async function runMiss(cfg: SimConfig): Promise<number> {
+async function runMiss(cfg: LegacySimConfig): Promise<number> {
   try {
-    const r: SimResult = await runSim(cfg);
+    const r: LegacySimResult = await runSim(cfg);
     return r.miss_distance;
   } catch {
     return NaN;

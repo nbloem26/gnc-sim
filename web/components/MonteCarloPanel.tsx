@@ -20,7 +20,7 @@
 
 import { useMemo, useState } from 'react';
 import type { Data } from 'plotly.js-dist-min';
-import type { SimConfig, SimResult } from '@/lib/types';
+import type { LegacySimConfig, LegacySimResult } from '@/lib/types';
 import { runSim, isMockMode } from '@/lib/wasmRunner';
 import { cep, mean } from '@/lib/stats';
 import { Prng } from '@/lib/prng';
@@ -52,7 +52,7 @@ interface Dispersion {
 }
 
 /** Apply one case's Gaussian IC perturbations + per-case seed, mirroring the C++ driver. */
-function disperseConfig(base: SimConfig, rng: Prng, d: Dispersion): SimConfig {
+function disperseConfig(base: LegacySimConfig, rng: Prng, d: Dispersion): LegacySimConfig {
   // Independent per-case seed: drives the core's bit-identical sensor-noise stream.
   const seed = rng.nextUint32();
 
@@ -66,7 +66,7 @@ function disperseConfig(base: SimConfig, rng: Prng, d: Dispersion): SimConfig {
     tz + rng.gaussian(0, d.targetPosSigmaM),
   ];
 
-  const target: SimConfig['target'] = { ...base.target, pos0: targetPos0 };
+  const target: LegacySimConfig['target'] = { ...base.target, pos0: targetPos0 };
   // A weaving target is caught at a random point in its maneuver cycle each run.
   if (base.target.maneuver === 'weave') {
     target.maneuver_phase_deg = rng.uniform(0, 360);
@@ -88,7 +88,7 @@ export default function MonteCarloPanel({
   baseConfig,
   mock,
 }: {
-  baseConfig: SimConfig | null;
+  baseConfig: LegacySimConfig | null;
   mock: boolean;
 }) {
   const [numCases, setNumCases] = useState(50);
@@ -126,10 +126,10 @@ export default function MonteCarloPanel({
       targetPosSigmaM,
     };
     for (let i = 0; i < n; i++) {
-      const cfg: SimConfig = disperseConfig(baseConfig, master, dispersion);
+      const cfg: LegacySimConfig = disperseConfig(baseConfig, master, dispersion);
       const { seed } = cfg;
       try {
-        const r: SimResult = await runSim(cfg);
+        const r: LegacySimResult = await runSim(cfg);
         const last = r.series.t.length - 1;
         out.push({
           seed,

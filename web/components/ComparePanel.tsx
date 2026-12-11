@@ -15,8 +15,8 @@
 
 import { useEffect, useMemo, useState } from 'react';
 import type { Data } from 'plotly.js-dist-min';
-import type { ScenarioPreset, SimConfig, SimResult } from '@/lib/types';
-import { loadPresetManifest, loadPresetConfig } from '@/lib/presets';
+import type { LegacySimConfig, ScenarioPreset, LegacySimResult } from '@/lib/types';
+import { loadPresetManifest, loadLegacyPresetConfig } from '@/lib/presets';
 import { runSim } from '@/lib/wasmRunner';
 import Plot from './Plot';
 
@@ -25,8 +25,8 @@ const B_COLOR = '#f6ad55';
 
 interface Slot {
   preset: ScenarioPreset;
-  config: SimConfig;
-  result: SimResult;
+  config: LegacySimConfig;
+  result: LegacySimResult;
 }
 
 function magnitude(x?: number[], y?: number[], z?: number[]): number[] {
@@ -38,7 +38,7 @@ function magnitude(x?: number[], y?: number[], z?: number[]): number[] {
 }
 
 /** Fused-track error magnitude |track - tgt| each step (0/empty when no tracker). */
-function trackError(s: SimResult['series']): number[] {
+function trackError(s: LegacySimResult['series']): number[] {
   if (!s.track_x || !s.track_y || !s.track_z) return [];
   const n = Math.min(s.t.length, s.track_x.length, s.tgt_x.length);
   const out = new Array<number>(n);
@@ -57,7 +57,7 @@ type Channel = {
   label: string;
   unit: string;
   /** Returns y-series for a result, or [] when the channel is inert for it. */
-  get: (r: SimResult) => number[];
+  get: (r: LegacySimResult) => number[];
 };
 
 const CHANNELS: Channel[] = [
@@ -114,11 +114,12 @@ export default function ComparePanel() {
   useEffect(() => {
     let alive = true;
     loadPresetManifest()
-      .then((p) => {
+      .then((list) => {
         if (!alive) return;
+        const p = list.filter((preset) => preset.surface !== 'author' && preset.schema_version !== 2);
         setPresets(p);
         // Sensible default pairing: ProNav vs APN Monte-Carlo if available,
-        // else the first two presets.
+        // else the first two legacy presets.
         const a = p.find((x) => x.id === 'montecarlo') ?? p[0];
         const b = p.find((x) => x.id === 'montecarlo_apn') ?? p[1] ?? p[0];
         if (a) setIdA(a.id);
@@ -135,7 +136,7 @@ export default function ComparePanel() {
   async function runOne(id: string): Promise<Slot | null> {
     const preset = presets.find((p) => p.id === id);
     if (!preset) return null;
-    const config = await loadPresetConfig(preset.file);
+    const config = await loadLegacyPresetConfig(preset.file);
     const result = await runSim(config);
     return { preset, config, result };
   }

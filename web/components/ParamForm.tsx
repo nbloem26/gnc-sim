@@ -1,13 +1,13 @@
 'use client';
 
 /**
- * Parameter form: builds a SimConfig from user inputs and fires onRun(config).
+ * Parameter form: builds a LegacySimConfig from user inputs and fires onRun(config).
  * Defaults mirror configs/homing_3dof.json.
  */
 
 import { useEffect, useState } from 'react';
 import type {
-  SimConfig,
+  LegacySimConfig,
   ModelKind,
   Integrator,
   ScenarioPreset,
@@ -15,7 +15,7 @@ import type {
 import { loadPresetManifest, loadPresetConfig } from '@/lib/presets';
 
 export interface ParamFormProps {
-  onRun: (config: SimConfig) => void;
+  onRun: (config: LegacySimConfig) => void;
   running: boolean;
 }
 
@@ -78,7 +78,7 @@ const ORIGIN = { lat0_deg: 28.4889, lon0_deg: -80.5778, alt0_m: 0.0 };
  * manifest can't be fetched (mock/offline). Mirrors configs/homing_3dof.json.
  * When a real preset base IS loaded, buildConfig spreads that instead.
  */
-const FALLBACK_HOMING: SimConfig = {
+const FALLBACK_HOMING: LegacySimConfig = {
   scenario: 'homing',
   model: '3dof',
   seed: 1,
@@ -118,9 +118,9 @@ const FALLBACK_HOMING: SimConfig = {
   },
 };
 
-/** Map a preset's full SimConfig into the form's editable fields. */
-function presetToForm(cfg: SimConfig): FormState {
-  const g = cfg.guidance ?? ({} as SimConfig['guidance']);
+/** Map a preset's full LegacySimConfig into the form's editable fields. */
+function presetToForm(cfg: LegacySimConfig): FormState {
+  const g = cfg.guidance ?? ({} as LegacySimConfig['guidance']);
   const seeker = cfg.sensors?.seeker;
   return {
     model: cfg.model ?? DEFAULTS.model,
@@ -151,13 +151,13 @@ function presetToForm(cfg: SimConfig): FormState {
 }
 
 /**
- * Build the SimConfig to run. `base` is the full preset config (when one is
+ * Build the LegacySimConfig to run. `base` is the full preset config (when one is
  * loaded); we SPREAD it and override only the form-editable fields, so
  * preset-only blocks (scenario, guidance.law, target.maneuver, env, aero,
  * nav/trackers/decoys/cueing/monte_carlo/boost, schema_version) pass through
  * verbatim. When no base is available (offline), we fall back to homing.
  */
-function buildConfig(f: FormState, base: SimConfig | null): SimConfig {
+function buildConfig(f: FormState, base: LegacySimConfig | null): LegacySimConfig {
   const src = base ?? FALLBACK_HOMING;
   return {
     ...src,
@@ -204,7 +204,7 @@ export default function ParamForm({ onRun, running }: ParamFormProps) {
   // kept as the BASE that preset-only blocks pass through from.
   const [presets, setPresets] = useState<ScenarioPreset[]>([]);
   const [presetFile, setPresetFile] = useState('');
-  const [baseConfig, setBaseConfig] = useState<SimConfig | null>(null);
+  const [baseConfig, setBaseConfig] = useState<LegacySimConfig | null>(null);
 
   // Load the manifest on mount and default to homing_3dof so existing behavior
   // is preserved. Degrade gracefully to the hardcoded homing fallback offline.
@@ -213,14 +213,15 @@ export default function ParamForm({ onRun, running }: ParamFormProps) {
     loadPresetManifest()
       .then(async (list) => {
         if (!alive) return;
-        setPresets(list);
+        const simulatorPresets = list.filter((preset) => preset.surface !== 'author' && preset.schema_version !== 2);
+        setPresets(simulatorPresets);
         const def =
-          list.find((p) => p.id === DEFAULT_PRESET_ID) ?? list[0];
+          simulatorPresets.find((p) => p.id === DEFAULT_PRESET_ID) ?? simulatorPresets[0];
         if (!def) return;
         setPresetFile(def.file);
         try {
           const cfg = await loadPresetConfig(def.file);
-          if (!alive) return;
+          if (!alive || cfg.schema_version === 2) return;
           setBaseConfig(cfg);
           setF(presetToForm(cfg));
         } catch {
@@ -239,6 +240,7 @@ export default function ParamForm({ onRun, running }: ParamFormProps) {
     setPresetFile(file);
     try {
       const cfg = await loadPresetConfig(file);
+      if (cfg.schema_version === 2) return;
       setBaseConfig(cfg);
       setF(presetToForm(cfg));
       setErrors({});

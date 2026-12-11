@@ -7,14 +7,14 @@
 
 import { useMemo, useState } from 'react';
 import type { Data } from 'plotly.js-dist-min';
-import type { SimResult } from '@/lib/types';
+import type { LegacySimResult } from '@/lib/types';
 import Plot from './Plot';
 
 const VEH_COLOR = '#4fd1c5';
 const TGT_COLOR = '#f6ad55';
 const HIT_COLOR = '#fc8181';
 
-export default function TrajectoryPlot({ result }: { result: SimResult }) {
+export default function TrajectoryPlot({ result }: { result: LegacySimResult }) {
   const [view, setView] = useState<'2d' | '3d'>('2d');
   const s = result.series;
 
