@@ -60,6 +60,40 @@ jobs:
           node scripts/parity-check.mjs configs/homing_3dof.json
           node scripts/determinism-guard.mjs
 
+      - name: Repeated performance benchmarks + trend report
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p runs/perf .performance-baseline
+          run_id="$(gh run list --repo "$GITHUB_REPOSITORY" --workflow self-hosted.yml --branch main \
+            --status completed --limit 20 --json databaseId,conclusion \
+            -q '[.[] | select(.conclusion == "success") | .databaseId][0]')"
+          if [ -n "$run_id" ] && [ "$run_id" != "null" ]; then
+            gh run download "$run_id" --repo "$GITHUB_REPOSITORY" \
+              --name performance-trends --dir .performance-baseline || true
+          fi
+          python3 scripts/run-perf-benchmarks.py \
+            --bench build-native/apps/bench/gncsim-bench --output runs/perf/current.json
+          if [ -f .performance-baseline/current.json ]; then
+            python3 -m postproc.gncpost.perf runs/perf/current.json \
+              .performance-baseline/current.json --report runs/perf/report.md
+          else
+            printf '# Performance trend report\n\nWARNING: no prior metadata-matching baseline artifact was available.\n' \
+              > runs/perf/report.md
+          fi
+          python3 -m postproc.gncpost.perf runs/perf/current.json runs/perf/current.json \
+            --synthetic-slowdown 1.5 --assert-detected --report runs/perf/synthetic-slowdown.md
+
+      - name: Upload performance trend artifacts
+        if: always()
+        uses: actions/upload-artifact@v5
+        with:
+          name: performance-trends
+          path: |
+            runs/perf/current.json
+            runs/perf/report.md
+            runs/perf/synthetic-slowdown.md
+
       - name: Python rigor + golden + V&V matrix
         run: |
           python3 -m venv .venv
